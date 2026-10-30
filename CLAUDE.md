@@ -22,6 +22,8 @@ Run from the repo root; everything goes through Turborepo with `.env` loaded.
   the local stack (starts it with `stack up`). Testing layers of the website:
   `services/web/README.md`.
 - Dev environment: `nix develop` (Node and pnpm come from `flake.nix`; they are not on the PATH outside it).
+  Claude runs outside the dev shell, so prefix `pnpm`, `node` and `stack`
+  commands with `nix develop -c` (the type-check hook does this itself).
 - Trying a change in the real app: `stack up` in the dev shell starts Postgres, backend and website with a seeded admin (`stack help`, `/run-local`). Source: `nix/stack.sh`.
 - Keep command output short; it stays in context for the rest of the session.
   Pass `--output-logs=errors-only` to turbo runs, use `--reporter=dot` for
