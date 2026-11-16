@@ -24,28 +24,12 @@ const text: Record<Language, LegalText> = {
           Oder über das <Link to="/contact">Kontaktformular</Link>.
         </p>
 
-        {legal.vatId !== undefined && (
-          <>
-            <h2>Umsatzsteuer</h2>
-            <p>
-              Umsatzsteuer-Identifikationsnummer gemäß § 27a UStG: {legal.vatId}
-            </p>
-          </>
-        )}
-
         <h2>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h2>
         <p>
           {legal.name}, Anschrift wie oben.
           <br />
           Beiträge in Unterblogs, die andere Personen schreiben, nennen ihre
           Autorin oder ihren Autor.
-        </p>
-
-        <h2>Verbraucherstreitbeilegung</h2>
-        <p>
-          Ich bin nicht bereit und nicht verpflichtet, an
-          Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle
-          teilzunehmen.
         </p>
 
         <h2>Haftung für Inhalte und Links</h2>
@@ -98,24 +82,11 @@ const text: Record<Language, LegalText> = {
           Or use the <Link to="/contact">contact form</Link>.
         </p>
 
-        {legal.vatId !== undefined && (
-          <>
-            <h2>VAT</h2>
-            <p>VAT identification number under § 27a UStG: {legal.vatId}</p>
-          </>
-        )}
-
         <h2>Responsible for the content under § 18 (2) MStV</h2>
         <p>
           {legal.name}, address as above.
           <br />
           Posts in subblogs written by other people name their author.
-        </p>
-
-        <h2>Consumer dispute resolution</h2>
-        <p>
-          I am neither willing nor obliged to take part in dispute resolution
-          proceedings before a consumer arbitration board.
         </p>
 
         <h2>Liability for content and links</h2>

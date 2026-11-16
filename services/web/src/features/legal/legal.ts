@@ -11,8 +11,6 @@ export const legal = {
    * per entry, e.g. `["Musterstraße 1", "12345 Musterstadt", "Deutschland"]`.
    */
   address: undefined as ReadonlyArray<string> | undefined,
-  /** TODO: the USt-IdNr (§ 27a UStG) once there is one. Not shown until then. */
-  vatId: undefined as string | undefined,
   /**
    * TODO: the data protection authority of the Bundesland of `address`,
    * e.g. "Der Landesbeauftragte für den Datenschutz und die
@@ -31,7 +29,7 @@ export const legal = {
   /** `backup.keepDays` of the NixOS module. */
   backupRetentionDays: 14,
   /** The date the privacy policy was last changed. */
-  updated: { de: "Oktober 2026", en: "October 2026" },
+  updated: { de: "November 2026", en: "November 2026" },
 } as const;
 
 export type Language = "de" | "en";

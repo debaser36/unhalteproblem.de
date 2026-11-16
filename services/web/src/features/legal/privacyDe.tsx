@@ -39,8 +39,8 @@ export const privacyDe: LegalText = {
           Cookies gibt es nur für die Anmeldung; sie sind technisch notwendig.
         </li>
         <li>
-          Daten an Dritte gehen nur, wenn Sie bezahlen (Stripe) oder einen
-          Essensplan anfordern (Anthropic), siehe Abschnitte 9 und 10.
+          Daten an Dritte gehen nur, wenn Sie einen Essensplan anfordern
+          (Anthropic), siehe Abschnitt 9.
         </li>
       </ul>
 
@@ -130,8 +130,7 @@ export const privacyDe: LegalText = {
         Benutzername, Name und E-Mail-Adresse entfernt, Rollen und Sitzungen
         gelöscht und das Konto in Keycloak gelöscht. Es bleibt nur eine Kennung,
         auf die das Protokoll verweist. Von Ihnen veröffentlichte Beiträge
-        bleiben ohne Namen stehen; Zahlungsbelege bleiben, soweit das Gesetz es
-        verlangt (Abschnitt 9).
+        bleiben ohne Namen stehen.
       </p>
 
       <h2>7. Kontaktformular und E-Mail</h2>
@@ -158,38 +157,7 @@ export const privacyDe: LegalText = {
         Einverständnis zu erkennen sind.
       </p>
 
-      <h2>9. Zahlungen über Stripe</h2>
-      <p>
-        <em>
-          Gilt nur, wenn Sie etwas kaufen, abonnieren oder Trinkgeld geben.
-        </em>{" "}
-        Bezahlt wird auf den Seiten von Stripe (Stripe Payments Europe, Limited,
-        1 Grand Canal Street Lower, Grand Canal Dock, Dublin, D02 H210, Irland).
-        Ihre Zahlungsdaten (etwa Karten- oder Kontonummer) geben Sie direkt bei
-        Stripe ein; ich erhalte sie nicht. Stripe erhält von mir Ihre
-        E-Mail-Adresse und eine Kundenkennung, ich von Stripe, was Sie gekauft
-        haben, Betrag, Status und die Zahlungsart.
-      </p>
-      <p>
-        Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (Vertragserfüllung).
-        Stripe verarbeitet Daten teils als eigener Verantwortlicher, etwa zur
-        Betrugsvorbeugung und um gesetzliche Pflichten zu erfüllen, und
-        übermittelt Daten auch an Stripe, Inc. in den USA; dies stützt sich auf
-        das EU-US Data Privacy Framework und die EU-Standardvertragsklauseln.
-        Mehr dazu in der{" "}
-        <a
-          href="https://stripe.com/de/privacy"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Datenschutzerklärung von Stripe
-        </a>
-        . Belege über Zahlungen bewahre ich so lange auf, wie es das Handels-
-        und Steuerrecht verlangt (§ 147 AO, § 257 HGB: bis zu zehn Jahre), auch
-        über die Löschung Ihres Kontos hinaus (Art. 6 Abs. 1 lit. c DSGVO).
-      </p>
-
-      <h2>10. Essensplaner mit Claude (Anthropic)</h2>
+      <h2>9. Essensplaner mit Claude (Anthropic)</h2>
       <p>
         <em>Gilt nur, wenn Sie einen Essensplan anfordern.</em> Die Pläne
         schreibt das KI-Modell Claude von Anthropic (Anthropic, PBC, 548 Market
@@ -213,7 +181,7 @@ export const privacyDe: LegalText = {
         sie oder Ihr Konto löschen.
       </p>
 
-      <h2>11. Datensicherungen</h2>
+      <h2>10. Datensicherungen</h2>
       <p>
         Die Datenbank wird täglich auf demselben Server gesichert. Sicherungen
         werden nach {legal.backupRetentionDays} Tagen gelöscht; bis dahin können
@@ -221,7 +189,7 @@ export const privacyDe: LegalText = {
         DSGVO: Schutz vor Datenverlust).
       </p>
 
-      <h2>12. Ihre Rechte</h2>
+      <h2>11. Ihre Rechte</h2>
       <p>Sie haben gegenüber mir das Recht auf</p>
       <ul>
         <li>Auskunft über Ihre Daten (Art. 15 DSGVO),</li>
@@ -250,7 +218,7 @@ export const privacyDe: LegalText = {
         .
       </p>
 
-      <h2>13. Sonstiges</h2>
+      <h2>12. Sonstiges</h2>
       <p>
         Sie sind nicht verpflichtet, mir Daten bereitzustellen; ohne sie können
         Sie aber kein Konto anlegen und keine Nachricht schicken. Eine
