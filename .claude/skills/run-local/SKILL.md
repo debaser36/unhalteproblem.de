@@ -26,5 +26,5 @@ lists everything.
    3000/5173; `stack up` refuses to start over them, and the ports can be
    changed with `STACK_BACKEND_PORT`, `STACK_WEB_PORT`, `STACK_PG_PORT`.
 
-Stripe and Anthropic keys come from `.env` if present; without them those
-features answer as unconfigured.
+The Anthropic key comes from `.env` if present; without it the meal planner
+answers as unconfigured.

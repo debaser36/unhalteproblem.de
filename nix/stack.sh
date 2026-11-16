@@ -38,7 +38,7 @@ Usage: stack <command>
 
 Website: $web_origin   Backend: http://127.0.0.1:$backend_port
 Login is not possible (no Keycloak); 'stack login' seeds the session instead.
-Secrets such as STRIPE_SECRET_KEY are read from .env if it exists.
+Secrets such as ANTHROPIC_API_KEY are read from .env if it exists.
 EOF
 }
 
@@ -129,7 +129,7 @@ start_postgres() {
 
 start_backend() {
   is_running backend && return 0
-  # Secrets (Stripe, Anthropic) come from .env; the fixed values below win.
+  # Secrets (Anthropic) come from .env; the fixed values below win.
   # OIDC_ISSUER points at a closed port: the backend starts and migrates,
   # but the Keycloak login cannot work, which is what 'stack login' is for.
   # shellcheck disable=SC2016  # the script runs in the inner shell
