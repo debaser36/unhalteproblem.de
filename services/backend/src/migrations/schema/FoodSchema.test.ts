@@ -914,6 +914,37 @@ describe("DatabaseTest", () => {
       }),
     );
 
+    it.effect("marks when a meal plan's job started", () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const userId = yield* insertUser(sql, "meal-plans-started-at");
+        const planId = yield* insertMealPlan(sql, { userId });
+        const startedAt = () =>
+          sql<{ readonly startedAt: Date | null }>`
+            SELECT started_at FROM meal_plans WHERE id = ${planId}
+          `.pipe(Effect.map(([row]) => row.startedAt));
+        // Not started until the job sets it (0021).
+        assert.isNull(yield* startedAt());
+        yield* sql`
+          UPDATE meal_plans SET started_at = '2026-01-01T00:00:10Z'
+          WHERE id = ${planId} AND started_at IS NULL
+        `;
+        const started = yield* startedAt();
+        assert.strictEqual(
+          started === null ? null : new Date(started).toISOString(),
+          "2026-01-01T00:00:10.000Z",
+        );
+        // Finishing the plan keeps it.
+        yield* sql`
+          UPDATE meal_plans
+          SET status = 'failed', failure_reason = 'plannerFailed',
+            finished_at = '2026-01-01T00:01:00Z'
+          WHERE id = ${planId}
+        `;
+        assert.isNotNull(yield* startedAt());
+      }),
+    );
+
     it.effect("lists and counts a user's plans with the user index", () =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;

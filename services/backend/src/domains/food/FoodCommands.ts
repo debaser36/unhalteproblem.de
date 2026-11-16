@@ -11,7 +11,6 @@ import * as Command from "#cqrs/Command";
 import { Outbox } from "#cqrs/Outbox";
 import * as Query from "#cqrs/Query";
 import { Transaction } from "#cqrs/Transaction";
-import { CreditCommands } from "#domains/credits/CreditCommands";
 import { actorIdOf, UserDirectory } from "#domains/users/UserDirectory";
 import { Claude } from "#infrastructure/Claude";
 import { isUniqueViolation } from "#infrastructure/Columns";
@@ -21,8 +20,6 @@ import {
   MealPlannerUnavailable,
   MealPlanNotFound,
   mealPlanLimits,
-  type NoCreditsLeft,
-  planning,
   RateLimited,
   RunFoodImport,
   WriteMealPlan,
@@ -57,12 +54,11 @@ const make = Effect.gen(function* () {
   const users = yield* UserDirectory;
   const outbox = yield* Outbox;
   const claude = yield* Claude;
-  const credits = yield* CreditCommands;
   const transaction = yield* Transaction;
 
-  const actorOf = (proof: { readonly user: { readonly id: string } }) =>
-    actorIdOf(proof).pipe(Effect.provideService(UserDirectory, users));
-  const actor = Effect.flatMap(Authorized("foodPlanner"), actorOf);
+  const actor = Effect.flatMap(Authorized("foodPlanner"), (proof) =>
+    actorIdOf(proof).pipe(Effect.provideService(UserDirectory, users)),
+  );
 
   return FoodCommands.of({
     startImport: Effect.fn("FoodCommands.startImport")(function* (
@@ -136,8 +132,7 @@ const make = Effect.gen(function* () {
     createMealPlan: Effect.fn("FoodCommands.createMealPlan")(function* (
       request: MealPlanRequest,
     ) {
-      const proof = yield* Authorized(...planning);
-      const by = yield* actorOf(proof);
+      const by = yield* actor;
       if (!claude.configured) return yield* new MealPlannerUnavailable();
       // Requests of the same user wait for each other here, so that the
       // limits below can't be passed by sending several at once.
@@ -155,11 +150,6 @@ const make = Effect.gen(function* () {
         return yield* new RateLimited();
       }
       const id = crypto.randomUUID();
-      // Without `foodPlanner`, a plan costs a credit; it comes back only if the
-      // plan fails at no cost (FoodJobs, failAbandonedPlans, deleteMealPlan).
-      if (!proof.roles.includes("foodPlanner")) {
-        yield* credits.consume(by, "mealPlan", id);
-      }
       const currency = currencyOfCountry[request.country];
       yield* plans.insert({
         id,
@@ -192,29 +182,17 @@ const make = Effect.gen(function* () {
     deleteMealPlan: Effect.fn("FoodCommands.deleteMealPlan")(function* (
       id: string,
     ) {
-      const by = yield* actorOf(yield* Authorized(...planning));
+      const by = yield* actor;
       const removed = yield* plans.remove(id, by);
-      if (Option.isNone(removed))
-        return yield* new MealPlanNotFound({ plan: id });
-      // A plan deleted before its job started cost nothing. Once Claude was
-      // asked the credit stays used, also for a failed or written plan (a
-      // failure that cost nothing gave it back already).
-      if (removed.value.status === "pending" && !removed.value.started) {
-        yield* credits.release("mealPlan", id);
-      }
+      if (!removed) return yield* new MealPlanNotFound({ plan: id });
     }, Command.boundary(transaction)),
 
     failAbandonedPlans: Effect.gen(function* () {
       const now = yield* DateTime.now;
-      const failed = yield* plans.failAbandoned(
+      return yield* plans.failAbandoned(
         DateTime.subtractDuration(now, abandonedPlan),
         now,
       );
-      // Only a plan whose job never started cost nothing.
-      for (const plan of failed) {
-        if (!plan.started) yield* credits.release("mealPlan", plan.id);
-      }
-      return failed.length;
     }).pipe(
       Command.boundary(transaction),
       Effect.withSpan("FoodCommands.failAbandonedPlans"),
@@ -227,14 +205,12 @@ const make = Effect.gen(function* () {
   });
 });
 
-type Planning = Authorized<(typeof planning)[number]>;
-
 /**
- * The changes of the food planner. Imports and lookups require
- * `foodPlanner`; meal plans `foodPlanner` or `mealPlanBuyer` (`planning`). The
- * cleanups (`failAbandonedPlans`, `forgetDeletedUsers`) require nothing.
+ * The changes of the food planner. Imports, lookups and meal plans require
+ * `foodPlanner`. The cleanups (`failAbandonedPlans`, `forgetDeletedUsers`)
+ * require nothing.
  *
- * @effect-expect-leaking Authorized<"foodPlanner"> | Authorized<"foodPlanner" | "mealPlanBuyer">
+ * @effect-expect-leaking Authorized<"foodPlanner">
  */
 export class FoodCommands extends Context.Service<
   FoodCommands,
@@ -255,31 +231,21 @@ export class FoodCommands extends Context.Service<
       term: string,
       country: FoodCountry,
     ) => Effect.Effect<void, never, Authorized<"foodPlanner">>;
-    /**
-     * Stores a pending plan for the user; a background job writes it.
-     * Without `foodPlanner` it uses one of the user's meal-plan credits
-     * (`NoCreditsLeft` without one), which comes back only if the plan fails
-     * before Claude cost anything (see `FoodJobs`).
-     */
+    /** Stores a pending plan for the user; a background job writes it. */
     readonly createMealPlan: (
       request: MealPlanRequest,
     ) => Effect.Effect<
       PlanRow,
-      MealPlannerUnavailable | RateLimited | NoCreditsLeft,
-      Planning
+      MealPlannerUnavailable | RateLimited,
+      Authorized<"foodPlanner">
     >;
-    /**
-     * Deletes one of the user's own plans. A plan deleted before its job
-     * started gives its credit back.
-     */
+    /** Deletes one of the user's own plans. */
     readonly deleteMealPlan: (
       id: string,
-    ) => Effect.Effect<void, MealPlanNotFound, Planning>;
+    ) => Effect.Effect<void, MealPlanNotFound, Authorized<"foodPlanner">>;
     /**
      * Marks plans pending for longer than `abandonedPlan` as failed (their
-     * job is lost) and gives back the credits of those whose job never
-     * started; how many. No role check:
-     * run by `MealPlanCleanup`.
+     * job is lost); how many. No role check: run by `MealPlanCleanup`.
      */
     readonly failAbandonedPlans: Effect.Effect<number>;
     /**
@@ -290,8 +256,8 @@ export class FoodCommands extends Context.Service<
   }
 >()("@unhalteproblem.de/backend/domains/food/FoodCommands") {
   /**
-   * Needs the food repositories, `FoodImporter`, `UserDirectory`,
-   * `CreditCommands`, `Outbox`, `Claude` and `Transaction`.
+   * Needs the food repositories, `FoodImporter`, `UserDirectory`, `Outbox`,
+   * `Claude` and `Transaction`.
    */
   static readonly layer = Layer.effect(FoodCommands, make);
 }

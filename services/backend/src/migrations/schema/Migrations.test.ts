@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { PgliteMigrator } from "@effect/sql-pglite";
 import { Effect } from "effect";
-import { SqlClient } from "effect/sql";
+import { SqlClient, type SqlError } from "effect/sql";
 import { readdirSync } from "node:fs";
 import { migrations } from "#infrastructure/Database";
 import {
@@ -863,6 +863,379 @@ describe("0021_create_feature_credits", () => {
           VALUES ('2026-01-01T00:00:00Z', 'payment_product_credits_changed')
         `;
       }).pipe(Effect.provide(DatabaseBefore0021)),
+    { timeout: 30_000 },
+  );
+});
+
+describe("0022_remove_payments", () => {
+  // Each test runs the migrations before 0022 on its own database (a new
+  // layer each, so they don't share one), fills the payment schema and then
+  // applies 0022.
+  const at = "2026-01-01T00:00:00Z";
+
+  /** Fails unless `statement` fails with a violation of `constraint`. */
+  const expectViolation = <A, R>(
+    statement: Effect.Effect<A, SqlError.SqlError, R>,
+    constraint: string,
+  ) =>
+    statement.pipe(
+      Effect.tap(() =>
+        Effect.sync(() => assert.fail(`accepted: ${constraint}`)),
+      ),
+      Effect.flip,
+      Effect.map((error) => {
+        assert.strictEqual(error.reason._tag, "ConstraintError", constraint);
+        assert.propertyVal(error.reason.cause, "constraint", constraint);
+      }),
+    );
+
+  it.effect(
+    "revokes paid roles, removes mealPlanBuyer and drops the payment tables",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const sam = yield* insertUser(sql, "remove-payments-sam");
+        // Bought foodPlanner and meal-plan credits.
+        const alice = yield* insertUser(sql, "remove-payments-alice");
+        // Granted foodPlanner by a superAdmin, and mealPlanBuyer by hand.
+        const bob = yield* insertUser(sql, "remove-payments-bob");
+        yield* sql`
+          INSERT INTO user_roles (user_id, role, granted_by, manual) VALUES
+            (${sam}, 'superAdmin', NULL, true),
+            (${alice}, 'normalUser', NULL, true),
+            (${alice}, 'blogEditor:rust-notes', ${sam}, true),
+            (${alice}, 'foodPlanner', NULL, false),
+            (${alice}, 'mealPlanBuyer', NULL, false),
+            (${bob}, 'normalUser', NULL, true),
+            (${bob}, 'foodPlanner', ${sam}, true),
+            (${bob}, 'mealPlanBuyer', NULL, true)
+        `;
+        yield* sql`
+          INSERT INTO user_role_changes
+            (user_id, role, change, changed_by, changed_at)
+          VALUES
+            (${alice}, 'blogEditor:rust-notes', 'granted', ${sam}, ${at}),
+            (${alice}, 'foodPlanner', 'granted', NULL, ${at}),
+            (${alice}, 'mealPlanBuyer', 'granted', NULL, ${at}),
+            (${bob}, 'mealPlanBuyer', 'granted', NULL, ${at}),
+            (${bob}, 'mealPlanBuyer', 'revoked', NULL, ${at}),
+            (${bob}, 'foodPlanner', 'granted', ${sam}, ${at}),
+            (${bob}, 'mealPlanBuyer', 'granted', NULL, ${at})
+        `;
+
+        // A row in every table 0022 drops, so that the order of the drops
+        // is checked against real references.
+        yield* sql`
+          INSERT INTO stripe_customers (user_id, livemode, customer_id, created_at)
+          VALUES (${alice}, false, 'cus_1', ${at})
+        `;
+        yield* sql`
+          INSERT INTO payment_products (id, name, active, livemode, kind, updated_at)
+          VALUES
+            ('prod_planner', 'Food planner', true, false, 'standard', ${at}),
+            ('prod_tip', 'Tip', true, false, 'tip', ${at})
+        `;
+        yield* sql`
+          INSERT INTO payment_product_roles (product_id, role)
+          VALUES ('prod_planner', 'foodPlanner')
+        `;
+        yield* sql`
+          INSERT INTO payment_product_credits (product_id, feature, quantity, since)
+          VALUES ('prod_planner', 'mealPlan', 3, ${at})
+        `;
+        yield* sql`
+          INSERT INTO payment_prices
+            (id, product_id, active, currency, unit_amount, livemode, updated_at)
+          VALUES ('price_1', 'prod_planner', true, 'eur', 500, false, ${at})
+        `;
+        yield* sql`
+          INSERT INTO payment_subscriptions (
+            id, user_id, customer_id, product_id, price_id, status,
+            cancel_at_period_end, livemode, created_at, updated_at
+          )
+          VALUES (
+            'sub_1', ${alice}, 'cus_1', 'prod_planner', 'price_1', 'active',
+            false, false, ${at}, ${at}
+          )
+        `;
+        const [payment] = yield* sql<{ readonly id: string }>`
+          INSERT INTO payments (
+            id, user_id, kind, product_id, checkout_session_id, amount,
+            currency, status, livemode, created_at, updated_at
+          )
+          VALUES (
+            gen_random_uuid(), ${alice}, 'purchase', 'prod_planner', 'cs_1',
+            500, 'eur', 'paid', false, ${at}, ${at}
+          )
+          RETURNING id
+        `;
+        const plan = yield* insertMealPlan(sql, { userId: alice });
+        yield* sql`
+          UPDATE meal_plans SET started_at = '2026-01-01T00:00:10Z'
+          WHERE id = ${plan}
+        `;
+        yield* sql`
+          INSERT INTO feature_credits (
+            id, user_id, payment_id, feature, seq, granted_at, consumed_at,
+            used_for
+          )
+          VALUES (
+            gen_random_uuid(), ${alice}, ${payment.id}, 'mealPlan', 1, ${at},
+            ${at}, ${plan}
+          )
+        `;
+        yield* sql`
+          INSERT INTO stripe_events (id, type, livemode, received_at)
+          VALUES ('evt_1', 'checkout.session.completed', false, ${at})
+        `;
+
+        const applied = yield* PgliteMigrator.run({ loader: loaderUpTo(22) });
+        assert.deepStrictEqual(applied, [[22, "remove_payments"]]);
+
+        // Paid roles and mealPlanBuyer are gone; roles granted by someone
+        // stay as they were.
+        const roles = yield* sql<{
+          readonly subject: string;
+          readonly role: string;
+          readonly grantedBy: string | null;
+        }>`
+          SELECT users.subject, user_roles.role, user_roles.granted_by
+          FROM user_roles JOIN users ON users.id = user_roles.user_id
+          WHERE user_roles.user_id IN (${sam}, ${alice}, ${bob})
+          ORDER BY users.subject, user_roles.role
+        `;
+        assert.deepStrictEqual(roles, [
+          {
+            subject: "remove-payments-alice",
+            role: "blogEditor:rust-notes",
+            grantedBy: sam,
+          },
+          {
+            subject: "remove-payments-alice",
+            role: "normalUser",
+            grantedBy: null,
+          },
+          {
+            subject: "remove-payments-bob",
+            role: "foodPlanner",
+            grantedBy: sam,
+          },
+          {
+            subject: "remove-payments-bob",
+            role: "normalUser",
+            grantedBy: null,
+          },
+          {
+            subject: "remove-payments-sam",
+            role: "superAdmin",
+            grantedBy: null,
+          },
+        ]);
+
+        // The paid foodPlanner is logged as revoked by nobody, after its
+        // grant; mealPlanBuyer has no history left.
+        const changes = yield* sql<{
+          readonly subject: string;
+          readonly role: string;
+          readonly change: string;
+          readonly changedBy: string | null;
+        }>`
+          SELECT users.subject, c.role, c.change, c.changed_by
+          FROM user_role_changes AS c JOIN users ON users.id = c.user_id
+          WHERE c.user_id IN (${alice}, ${bob})
+          ORDER BY users.subject, c.id
+        `;
+        assert.deepStrictEqual(changes, [
+          {
+            subject: "remove-payments-alice",
+            role: "blogEditor:rust-notes",
+            change: "granted",
+            changedBy: sam,
+          },
+          {
+            subject: "remove-payments-alice",
+            role: "foodPlanner",
+            change: "granted",
+            changedBy: null,
+          },
+          {
+            subject: "remove-payments-alice",
+            role: "foodPlanner",
+            change: "revoked",
+            changedBy: null,
+          },
+          {
+            subject: "remove-payments-bob",
+            role: "foodPlanner",
+            change: "granted",
+            changedBy: sam,
+          },
+        ]);
+        // At the time of the migration, in milliseconds like the
+        // application's timestamps.
+        const [revocation] = yield* sql<{
+          readonly truncated: boolean;
+          readonly afterGrant: boolean;
+        }>`
+          SELECT changed_at = date_trunc('milliseconds', changed_at)
+              AS truncated,
+            changed_at > ${at}::timestamptz AS after_grant
+          FROM user_role_changes
+          WHERE user_id = ${alice} AND change = 'revoked'
+        `;
+        assert.deepStrictEqual(revocation, {
+          truncated: true,
+          afterGrant: true,
+        });
+
+        // user_roles is back to its columns from before 0020.
+        assert.deepStrictEqual(yield* describeColumns(sql, "user_roles"), [
+          "user_roles.user_id uuid not null",
+          "user_roles.role text not null",
+          "user_roles.granted_at timestamp with time zone not null default now()",
+          "user_roles.granted_by uuid",
+        ]);
+
+        const tables = yield* sql<{ readonly tableName: string }>`
+          SELECT table_name FROM information_schema.tables
+          WHERE table_schema = 'public'
+            AND (
+              table_name LIKE 'payment%'
+              OR table_name LIKE 'stripe%'
+              OR table_name LIKE '%credit%'
+            )
+        `;
+        assert.deepStrictEqual(tables, []);
+
+        // meal_plans.started_at (0021) stays, with its values.
+        const [started] = yield* sql<{ readonly startedAt: Date | null }>`
+          SELECT started_at FROM meal_plans WHERE id = ${plan}
+        `;
+        assert.strictEqual(
+          started.startedAt === null
+            ? null
+            : new Date(started.startedAt).toISOString(),
+          "2026-01-01T00:00:10.000Z",
+        );
+        // The meal plan whose credit was dropped is kept.
+        const [plans] = yield* sql<{ readonly count: number }>`
+          SELECT count(*)::int AS count FROM meal_plans WHERE user_id = ${alice}
+        `;
+        assert.strictEqual(plans.count, 1);
+      }).pipe(Effect.provide(databaseUpTo(21))),
+    { timeout: 30_000 },
+  );
+
+  it.effect(
+    "removes payment audit entries and outbox messages and narrows the checks",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const alice = yield* insertUser(sql, "remove-payments-checks");
+        yield* sql`
+          INSERT INTO audit_log (at, action, detail) VALUES
+            (${at}, 'login', NULL),
+            (${at}, 'payment_refunded', 'payment'),
+            (${at}, 'payment_product_updated', 'prod_1'),
+            (${at}, 'category_deleted', NULL),
+            (${at}, 'payment_product_roles_changed', 'prod_1'),
+            (${at}, 'payment_catalog_synced', NULL),
+            (${at}, 'payment_product_credits_changed', 'prod_1'),
+            (${at}, 'role_revoked', 'foodPlanner')
+        `;
+        yield* sql`
+          INSERT INTO outbox (topic, payload, created_at, available_at, dead_at)
+          VALUES
+            ('payments.stripe-event', '{}', ${at}, ${at}, NULL),
+            ('contact.send-mail', '{}', ${at}, ${at}, NULL),
+            ('payments.stripe-event', '{}', ${at}, ${at}, ${at}),
+            ('payments.cancel-subscriptions', '{}', ${at}, ${at}, NULL),
+            ('food.write-meal-plan', '{}', ${at}, ${at}, ${at})
+        `;
+
+        const applied = yield* PgliteMigrator.run({ loader: loaderUpTo(22) });
+        assert.deepStrictEqual(applied, [[22, "remove_payments"]]);
+
+        const actions = yield* sql<{ readonly action: string }>`
+          SELECT action FROM audit_log ORDER BY id
+        `;
+        assert.deepStrictEqual(
+          actions.map((row) => row.action),
+          ["login", "category_deleted", "role_revoked"],
+        );
+        // Pending and dead messages of the payment topics alike.
+        const topics = yield* sql<{
+          readonly topic: string;
+          readonly dead: boolean;
+        }>`
+          SELECT topic, dead_at IS NOT NULL AS dead FROM outbox ORDER BY id
+        `;
+        assert.deepStrictEqual(topics, [
+          { topic: "contact.send-mail", dead: false },
+          { topic: "food.write-meal-plan", dead: true },
+        ]);
+
+        // Same names, and validated (not NOT VALID) on all three tables.
+        const checks = yield* sql<{
+          readonly conname: string;
+          readonly convalidated: boolean;
+        }>`
+          SELECT conname, convalidated FROM pg_constraint
+          WHERE conname IN (
+            'user_roles_role_check',
+            'user_role_changes_role_check',
+            'audit_log_action_check'
+          )
+          ORDER BY conname
+        `;
+        assert.deepStrictEqual(checks, [
+          { conname: "audit_log_action_check", convalidated: true },
+          { conname: "user_role_changes_role_check", convalidated: true },
+          { conname: "user_roles_role_check", convalidated: true },
+        ]);
+
+        yield* expectViolation(
+          sql`
+            INSERT INTO user_roles (user_id, role)
+            VALUES (${alice}, 'mealPlanBuyer')
+          `,
+          "user_roles_role_check",
+        );
+        yield* expectViolation(
+          sql`
+            INSERT INTO user_role_changes (user_id, role, change, changed_at)
+            VALUES (${alice}, 'mealPlanBuyer', 'granted', ${at})
+          `,
+          "user_role_changes_role_check",
+        );
+        for (const action of [
+          "payment_refunded",
+          "payment_product_updated",
+          "payment_product_roles_changed",
+          "payment_catalog_synced",
+          "payment_product_credits_changed",
+        ]) {
+          yield* expectViolation(
+            sql`
+              INSERT INTO audit_log (at, action) VALUES (${at}, ${action})
+            `,
+            "audit_log_action_check",
+          );
+        }
+        // What stays is still accepted.
+        yield* sql`
+          INSERT INTO user_roles (user_id, role) VALUES
+            (${alice}, 'foodPlanner'),
+            (${alice}, 'blogEditor:rust-notes')
+        `;
+        yield* sql`
+          INSERT INTO user_role_changes (user_id, role, change, changed_at)
+          VALUES (${alice}, 'foodPlanner', 'granted', ${at})
+        `;
+        yield* sql`
+          INSERT INTO audit_log (at, action) VALUES (${at}, 'category_deleted')
+        `;
+      }).pipe(Effect.provide(databaseUpTo(21))),
     { timeout: 30_000 },
   );
 });

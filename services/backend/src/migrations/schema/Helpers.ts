@@ -74,13 +74,13 @@ export const fixedRoles = [
   "admin",
   "superAdmin",
   "foodPlanner",
-  "mealPlanBuyer",
 ] as const;
 
 /**
- * user_roles_role_check and user_role_changes_role_check since 0021 (0012
- * plus `foodPlanner` from 0019 and `mealPlanBuyer` from 0021): a fixed role
- * or `blogEditor:<slug>`, as Postgres prints the definition.
+ * user_roles_role_check and user_role_changes_role_check since 0022 (0012
+ * plus `foodPlanner` from 0019; `mealPlanBuyer`, added by 0021, removed
+ * again by 0022): a fixed role or `blogEditor:<slug>`, as Postgres prints
+ * the definition.
  */
 export const roleCheck =
   `CHECK (((role = ANY (ARRAY[${fixedRoles.map((role) => `'${role}'::text`).join(", ")}]))` +
@@ -447,155 +447,6 @@ export const insertMealPlan = (
       ${mealPlan.failureReason ?? null},
       ${mealPlan.createdAt ?? "2026-01-01T00:00:00Z"}::timestamptz,
       ${mealPlan.finishedAt ?? null}::timestamptz
-    )
-    RETURNING id
-  `.pipe(Effect.map(([row]) => row.id));
-
-/** Inserts a product, a disabled standard test-mode product by default. */
-export const insertPaymentProduct = (
-  sql: SqlClient.SqlClient,
-  product: {
-    readonly id: string;
-    readonly name?: string;
-    readonly description?: string | null;
-    readonly active?: boolean;
-    readonly livemode?: boolean;
-    readonly enabled?: boolean;
-    readonly kind?: string;
-  },
-) =>
-  sql`
-    INSERT INTO payment_products (
-      id, name, description, active, livemode, enabled, kind, updated_at
-    )
-    VALUES (
-      ${product.id}, ${product.name ?? "Product"},
-      ${product.description ?? null}, ${product.active ?? true},
-      ${product.livemode ?? false}, ${product.enabled ?? false},
-      ${product.kind ?? "standard"}, '2026-01-01T00:00:00Z'
-    )
-  `;
-
-/** Inserts a price, a one-time price of 500 eur by default. */
-export const insertPaymentPrice = (
-  sql: SqlClient.SqlClient,
-  price: {
-    readonly id: string;
-    readonly productId: string;
-    readonly active?: boolean;
-    readonly currency?: string;
-    readonly unitAmount?: number | null;
-    readonly recurringInterval?: string | null;
-    readonly recurringIntervalCount?: number | null;
-    readonly livemode?: boolean;
-  },
-) =>
-  sql`
-    INSERT INTO payment_prices (
-      id, product_id, active, currency, unit_amount, recurring_interval,
-      recurring_interval_count, livemode, updated_at
-    )
-    VALUES (
-      ${price.id}, ${price.productId}, ${price.active ?? true},
-      ${price.currency ?? "eur"},
-      ${price.unitAmount === undefined ? 500 : price.unitAmount}::integer,
-      ${price.recurringInterval ?? null},
-      ${price.recurringIntervalCount ?? null}::integer,
-      ${price.livemode ?? false}, '2026-01-01T00:00:00Z'
-    )
-  `;
-
-/** Inserts a subscription, an active test-mode one by default. */
-export const insertPaymentSubscription = (
-  sql: SqlClient.SqlClient,
-  subscription: {
-    readonly id: string;
-    readonly userId?: string | null;
-    readonly productId?: string | null;
-    readonly status?: string;
-  },
-) =>
-  sql`
-    INSERT INTO payment_subscriptions (
-      id, user_id, customer_id, product_id, price_id, status,
-      current_period_end, cancel_at_period_end, canceled_at, livemode,
-      created_at, updated_at
-    )
-    VALUES (
-      ${subscription.id}, ${subscription.userId ?? null}, 'cus_1',
-      ${subscription.productId ?? null}, NULL,
-      ${subscription.status ?? "active"}, '2026-02-01T00:00:00Z', false, NULL,
-      false, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'
-    )
-  `;
-
-/**
- * Inserts a payment, a paid test-mode purchase of 500 eur from a Checkout
- * session by default, and returns its id.
- */
-export const insertPayment = (
-  sql: SqlClient.SqlClient,
-  payment: {
-    readonly userId?: string | null;
-    readonly kind?: string;
-    readonly productId?: string | null;
-    readonly checkoutSessionId?: string | null;
-    readonly invoiceId?: string | null;
-    readonly subscriptionId?: string | null;
-    readonly paymentIntentId?: string | null;
-    readonly amount?: number;
-    readonly amountRefunded?: number;
-    readonly currency?: string;
-    readonly status?: string;
-  },
-) =>
-  sql<{ readonly id: string }>`
-    INSERT INTO payments (
-      id, user_id, kind, product_id, checkout_session_id, invoice_id,
-      subscription_id, payment_intent_id, amount, amount_refunded, currency,
-      status, livemode, created_at, updated_at
-    )
-    VALUES (
-      gen_random_uuid(), ${payment.userId ?? null},
-      ${payment.kind ?? "purchase"}, ${payment.productId ?? null},
-      ${payment.checkoutSessionId === undefined ? sql`'cs_' || gen_random_uuid()` : payment.checkoutSessionId},
-      ${payment.invoiceId ?? null}, ${payment.subscriptionId ?? null},
-      ${payment.paymentIntentId ?? null}, ${payment.amount ?? 500},
-      ${payment.amountRefunded ?? 0}, ${payment.currency ?? "eur"},
-      ${payment.status ?? "paid"}, false, '2026-01-01T00:00:00Z',
-      '2026-01-01T00:00:00Z'
-    )
-    RETURNING id
-  `.pipe(Effect.map(([row]) => row.id));
-
-/**
- * Inserts a credit, an available mealPlan credit with seq 1 by default, and
- * returns its id.
- */
-export const insertFeatureCredit = (
-  sql: SqlClient.SqlClient,
-  credit: {
-    readonly userId: string;
-    readonly paymentId: string;
-    readonly feature?: string;
-    readonly seq?: number;
-    readonly grantedAt?: string;
-    readonly consumedAt?: string | null;
-    readonly usedFor?: string | null;
-    readonly revokedAt?: string | null;
-  },
-) =>
-  sql<{ readonly id: string }>`
-    INSERT INTO feature_credits (
-      id, user_id, payment_id, feature, seq, granted_at, consumed_at,
-      used_for, revoked_at
-    )
-    VALUES (
-      gen_random_uuid(), ${credit.userId}, ${credit.paymentId},
-      ${credit.feature ?? "mealPlan"}, ${credit.seq ?? 1}::integer,
-      ${credit.grantedAt ?? "2026-01-01T00:00:00Z"},
-      ${credit.consumedAt ?? null}::timestamptz,
-      ${credit.usedFor ?? null}::uuid, ${credit.revokedAt ?? null}::timestamptz
     )
     RETURNING id
   `.pipe(Effect.map(([row]) => row.id));

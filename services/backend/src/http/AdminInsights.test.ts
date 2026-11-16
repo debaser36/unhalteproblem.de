@@ -31,6 +31,7 @@ const migrationNames = [
   "create_food_planner",
   "create_payments",
   "create_feature_credits",
+  "remove_payments",
 ];
 
 interface OutboxFields {

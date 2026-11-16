@@ -33,7 +33,7 @@ describe("DatabaseTest", () => {
         // No foreign keys: the log outlives users and never blocks deleting
         // one.
         assert.deepStrictEqual(yield* describeConstraints(sql, "audit_log"), [
-          "audit_log_action_check: CHECK ((action = ANY (ARRAY['login'::text, 'logout'::text, 'login_refused'::text, 'role_granted'::text, 'role_revoked'::text, 'user_restricted'::text, 'restriction_lifted'::text, 'account_deleted'::text, 'outbox_retried'::text, 'contact_message_deleted'::text, 'blog_created'::text, 'blog_updated'::text, 'post_deleted'::text, 'project_created'::text, 'project_updated'::text, 'project_deleted'::text, 'blog_request_approved'::text, 'blog_request_rejected'::text, 'category_created'::text, 'category_renamed'::text, 'category_merged'::text, 'category_deleted'::text, 'payment_refunded'::text, 'payment_product_updated'::text, 'payment_product_roles_changed'::text, 'payment_catalog_synced'::text, 'payment_product_credits_changed'::text])))",
+          "audit_log_action_check: CHECK ((action = ANY (ARRAY['login'::text, 'logout'::text, 'login_refused'::text, 'role_granted'::text, 'role_revoked'::text, 'user_restricted'::text, 'restriction_lifted'::text, 'account_deleted'::text, 'outbox_retried'::text, 'contact_message_deleted'::text, 'blog_created'::text, 'blog_updated'::text, 'post_deleted'::text, 'project_created'::text, 'project_updated'::text, 'project_deleted'::text, 'blog_request_approved'::text, 'blog_request_rejected'::text, 'category_created'::text, 'category_renamed'::text, 'category_merged'::text, 'category_deleted'::text])))",
           "audit_log_detail_check: CHECK (((char_length(detail) >= 1) AND (char_length(detail) <= 100)))",
           "audit_log_id_pkey: PRIMARY KEY (id)",
         ]);
@@ -60,7 +60,14 @@ describe("DatabaseTest", () => {
         for (const action of AuditAction.literals) {
           yield* insert(action);
         }
-        for (const action of ["", "Login", "password_changed"]) {
+        for (const action of [
+          "",
+          "Login",
+          "password_changed",
+          // Added by 0020 and 0021, removed by 0022.
+          "payment_refunded",
+          "payment_product_credits_changed",
+        ]) {
           const error = yield* insert(action).pipe(Effect.flip);
           assert.strictEqual(error.reason._tag, "ConstraintError");
           assert.propertyVal(

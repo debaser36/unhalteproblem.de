@@ -247,7 +247,7 @@ describe("plan", () => {
     "fails the plan, not the call, when a retry fails with %s",
     (reason) =>
       Effect.gen(function* () {
-        // Claude answered once, so the failure after it cost something.
+        // Claude answered once, so the failure after it fails the plan.
         const claude = makeScriptedClaude([
           { days: [], notes: "" },
           new ClaudeFailed({ reason }),

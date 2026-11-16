@@ -399,7 +399,7 @@ export const plan = Effect.fn("MealPlanner.plan")(function* (
       schema: Answer,
     });
     // Only the first request can fail as `ClaudeFailed`: once Claude has
-    // answered, a later failure is a failed plan that cost something.
+    // answered, a later failure is a failed plan.
     const reply =
       attempt === 1
         ? yield* ask

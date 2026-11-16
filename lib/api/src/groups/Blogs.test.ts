@@ -33,7 +33,7 @@ import { LargeBody } from "#LargeBody";
 import { SameOrigin } from "#SameOrigin";
 import { RequireAdmin, RequireSuperAdmin } from "./Admin.ts";
 import { RequireBlogRequestModerator } from "./BlogRequestAdmin.ts";
-import { RequireFoodPlanner, RequireMealPlanning } from "./Food.ts";
+import { RequireFoodPlanner } from "./Food.ts";
 import { BlogEditorGroup } from "./BlogEditor.ts";
 
 describe("blog endpoints in the OpenAPI document", () => {
@@ -243,9 +243,7 @@ describe("blog endpoint middleware", () => {
   // The project endpoints are checked in `groups/Projects.test.ts`.
   it("raises the body limit exactly for whole posts", () => {
     const blogEndpoints = withKey(LargeBody.key).filter(
-      (name) =>
-        !name.startsWith("projectAdmin.") &&
-        !name.startsWith("paymentWebhooks."),
+      (name) => !name.startsWith("projectAdmin."),
     );
     assert.deepStrictEqual(blogEndpoints, [
       "blogEditor.createPost",
@@ -446,9 +444,6 @@ layer(
           RequireBlogEditorStub,
           Layer.succeed(RequireAdmin, () => unusedMiddleware),
           Layer.succeed(RequireSuperAdmin, () => unusedMiddleware),
-          Layer.succeed(RequireMealPlanning, () =>
-            Effect.die("not used by this group"),
-          ),
           Layer.succeed(RequireFoodPlanner, () =>
             Effect.die("not used by this group"),
           ),

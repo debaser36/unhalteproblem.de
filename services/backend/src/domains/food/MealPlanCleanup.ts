@@ -3,8 +3,8 @@ import { FoodCommands } from "./FoodCommands.ts";
 
 /**
  * Once an hour, starting at startup: marks plans whose job was lost
- * (pending for longer than `abandonedPlan`) as failed, which gives back
- * the credits they used, and deletes the meal plans of deleted accounts.
+ * (pending for longer than `abandonedPlan`) as failed, and deletes the
+ * meal plans of deleted accounts.
  * Account deletion keeps the user's row (a tombstone), so nothing
  * cascades; plans are personal data with no reason to outlive the account,
  * and nobody can read them in between (a deleted account has no session).
