@@ -4,56 +4,64 @@ Compiles and runs learners' C code on the server (D2).
 
 ## Threat model
 
-Assume every submission is hostile. It may try to read secrets, reach Postgres
-or the internal network, exhaust CPU, memory, processes or disk, send spam,
-mine cryptocurrency, or escape the sandbox.
+Assume every submission is hostile. It may try to read secrets, reach Postgres or the
+internal network, exhaust CPU, memory, processes or disk, send spam, mine cryptocurrency, or
+escape the sandbox.
 
-**Compiling is untrusted too.** `#include "/etc/passwd"` can leak files through
-error messages, and small macros or templates can use gigabytes of memory. The
-compiler runs inside the sandbox, not only the resulting program.
+**Compiling is untrusted too.** `#include "/etc/passwd"` can leak files through error
+messages, and small macros can use gigabytes of memory. The compiler runs inside the sandbox,
+not only the resulting program. The same goes for gdb.
 
-## Placement (Proposed)
-
-A service of its own (`services/runner`), never a child process of the backend.
-The backend's container holds the database and OIDC secrets and is limited to
-256 MiB, so it is the wrong place for both security and capacity.
+## Placement (D51)
 
 ```text
-browser -> nginx -> backend (session, quotas) -> runner (queue, cap) -> sandbox per run
+browser -> nginx -> backend container -- Unix socket --> runner service -> sandbox per run
+                    (session, quotas)                    (queue, cap)
 ```
 
-The runner has no secrets and no database access. Each run gets a fresh sandbox
-without network, with a read-only toolchain and a small temporary directory,
-under an unprivileged user, and is destroyed afterwards.
+- **A service of its own** (`services/runner`), started by systemd on the host. It is not a
+  container like the backend, whose restrictions (`--cap-drop=ALL`, `--read-only`) would also
+  apply to a sandbox inside it.
+- **A Unix socket** is the only way in. Its folder contains nothing else and is mounted into
+  the backend's container. No port is opened.
+- **A contract of its own**, in a small package that only the backend and the runner use
+  (**Proposed:** `lib/runner-api`). `lib/api` is the contract with the website and does not
+  mention the runner's internals.
+- The runner has no secrets and no database access, and its own unprivileged user.
+- systemd hands it a part of the cgroup tree, in which it creates one group per run.
 
-### Sharing the web server
+## Sandbox
 
-The runner is on the same machine as the website and the database (D6), so:
+Each run gets a fresh sandbox that is destroyed afterwards: no network, not even to the
+host's `127.0.0.1`, a read-only toolchain, and a small temporary directory.
 
-- **Kernel exposure is the main risk.** A plain container shares the host's
-  kernel. **Proposed:** gVisor, which puts its own kernel between the program and
-  the host. nsjail or bubblewrap with a strict seccomp filter is the lighter
-  alternative. The prototype decides (D41).
-- The runner and all its sandboxes share one systemd slice with fixed CPU, memory
-  and process limits, and a lower CPU weight than nginx, Postgres and the backend.
-- Only the backend can reach the runner, and sandboxes have no network at all,
-  not even to the host's `127.0.0.1`.
-- `RUNNER_ACCESS` turns code running off without taking the courses down.
+- **Kernel exposure is the main risk,** because the database is on the same machine (D6). A
+  plain container shares the host's kernel. **Proposed:** gVisor, which puts its own kernel
+  between the program and the host. nsjail or bubblewrap with a strict seccomp filter is the
+  lighter alternative. The prototype decides.
+- **Only the toolchain's own files are visible,** not the whole `/nix/store`, which shows how
+  the host is configured.
+- The runner and all its sandboxes share one systemd slice with limits on CPU, memory and
+  processes, and a lower CPU weight than nginx, Postgres and the backend.
 
-## Queue
+## Runs and the queue
 
-- Runs wait in a queue of limited length (D7). Leaving the page or cancelling
-  frees the place in the queue and stops a run that has already started.
+- **One click is one run (D52).** It can contain several builds (with and without
+  AddressSanitizer, with tests) and several program starts. They share one slot, one memory
+  limit and one time limit. A shorter limit per program start ends endless loops early.
+- Runs wait in a queue of limited length (D7). Leaving the page or cancelling frees the place
+  in the queue and stops a run that has already started.
 - A run counts against the quota when it is accepted. A rejected run does not.
-- Learners' runs go before the checks of a publication ([editor.md](editor.md)), which do
-  not count against a quota.
+- Learners' runs go before the checks of a publication or a compiler update
+  ([editor.md](editor.md)), which do not count against a quota.
+- If the runner restarts, waiting and active runs are lost. The learner is asked to try
+  again.
 
 ## Limits
 
-Every limit is an environment variable (D29), read and validated at startup like the
-existing ones (`CONTACT_RATE_LIMIT`, ...). The names are **proposed**. Defaults are
-chosen in the dev shell (D44), and are
-documented in the README of the service that reads them, not here.
+Every limit is an environment variable (D29), read and validated at startup like the existing
+ones (`CONTACT_RATE_LIMIT`, ...). The names are **proposed**. Defaults are chosen in the dev
+shell (D44) and documented in the README of the service that reads them, not here.
 
 | Variable                    | Read by | Limits                                           |
 | --------------------------- | ------- | ------------------------------------------------ |
@@ -61,56 +69,71 @@ documented in the README of the service that reads them, not here.
 | `RUNNER_RATE_LIMIT`         | backend | Runs per client and window                       |
 | `RUNNER_RATE_LIMIT_WINDOW`  | backend | Length of that window                            |
 | `RUNNER_CLIENT_CONCURRENCY` | backend | Runs of one client at the same time              |
-| `RUNNER_MAX_SOURCE_SIZE`    | backend | Size of the submitted code                       |
+| `RUNNER_MAX_SOURCE_SIZE`    | backend | Size of the submitted code, all files together   |
 | `RUNNER_CONCURRENCY`        | runner  | Runs at the same time, in total                  |
+| `RUNNER_CPU_LIMIT`          | runner  | Cores for all runs together                      |
 | `RUNNER_QUEUE_LENGTH`       | runner  | Runs waiting for a free slot                     |
 | `RUNNER_QUEUE_TIMEOUT`      | runner  | Longest wait in the queue                        |
-| `RUNNER_COMPILE_TIMEOUT`    | runner  | Time for compiling                               |
-| `RUNNER_RUN_TIMEOUT`        | runner  | Time for running (wall clock)                    |
+| `RUNNER_TIMEOUT`            | runner  | Time for a whole run, builds and checks included |
+| `RUNNER_PROGRAM_TIMEOUT`    | runner  | Time for one program start                       |
 | `RUNNER_MEMORY_LIMIT`       | runner  | Memory per run                                   |
 | `RUNNER_PROCESS_LIMIT`      | runner  | Processes per run                                |
 | `RUNNER_OUTPUT_LIMIT`       | runner  | Output per run                                   |
 
-- The concurrency cap and the rate limit solve different problems. The cap protects
-  the server, the rate limit keeps one person from taking every slot. Both are needed.
-- The cap and the queue are in the runner, so a bug or a second backend instance
-  cannot bypass them.
-- The existing limiters (`effect/persistence` `RateLimiter`) keep their state in
-  memory and reset on restart. That is acceptable here.
-- nginx and the backend limit request bodies to 32 KiB. `RUNNER_MAX_SOURCE_SIZE` has to
-  stay below that, with room for the JSON around the code, or the body limit has to be
-  raised for this one endpoint.
+- The concurrency cap and the rate limit solve different problems. The cap protects the
+  server, the rate limit keeps one person from taking every slot. Both are needed.
+- The cap and the queue are in the runner, so a bug or a second backend instance cannot
+  bypass them.
+- `RUNNER_ACCESS=editors` means everyone with a `courseEditor:<course>` role.
+- `RUNNER_CPU_LIMIT` stays below the server's 4 cores, so the website and the database always
+  have some left.
+- The existing limiters (`effect/persistence` `RateLimiter`) keep their state in memory and
+  reset on restart. That is acceptable here.
+- nginx and the backend limit request bodies to 32 KiB. `RUNNER_MAX_SOURCE_SIZE` has to stay
+  below that, with room for the JSON around the code, or the body limit has to be raised for
+  this one endpoint. Testing a solution in the course editor sends more and has its own
+  endpoint with the larger limit for editors.
+- nginx gives up on a response after 60 seconds by default. The longest wait in the queue and
+  the longest run together have to stay below that, or the limit is raised for this endpoint.
 
 ## Development
 
 The dev shell runs the same sandbox as production (D44). It needs Linux. Names are
 **proposed**.
 
-- **`stack up` also starts the runner**, so exercises work in the local website. There is
-  no mode without the sandbox, not even for development: code that only works outside it
-  would fail in production.
-- **`stack sandbox file.c`** compiles and runs one file in the sandbox and prints the
-  result, the time and the memory used. It needs neither the website nor the database.
-- **One definition for both.** The toolchain and the sandbox's configuration are in one
-  Nix file, which the dev shell and the production module use. What is tested is what is
+- **`stack up` also starts the runner**, so exercises work in the local website. Code never
+  runs without the sandbox, not even in development.
+- **`stack sandbox file.c`** compiles and runs one file in the sandbox and prints the result,
+  the time and the memory used. It needs neither the website nor the database.
+- **One definition for both.** The toolchain and the sandbox's configuration are in one Nix
+  file, which the dev shell and the production module use. What is tested is what is
   deployed.
-- **The server's size is simulated.** The runner and its sandboxes get a CPU quota of 4
-  cores, like the server. The laptop has less memory than the server, so limits that
-  work on it also fit there.
-- **The attack tests are part of the runner's test suite** and run in the dev shell, so
-  every change to the sandbox is tested against them.
+- **The server's size is simulated.** The whole stack, website and database included, is held
+  to 4 cores, and the runner gets fewer through `RUNNER_CPU_LIMIT`. The laptop has less
+  memory than the server, so limits that work on it also fit there.
+- **The attack tests are part of the runner's test suite**, so every change to the sandbox is
+  tested against them.
 
 On the laptop the sandbox runs as a normal user, on the server as a system service. The
 **self-test at startup** covers such differences: it runs a small program under gdb and one
-with AddressSanitizer, and checks that the network and the host's files are out of reach
-and that the memory limit works. If one of these fails, the runner refuses all runs and
-logs why, and the website shows that running code is unavailable.
+with AddressSanitizer, and checks that the network and the host's files are out of reach and
+that the memory limit works. If one of these fails, the runner refuses all runs and logs why,
+and the website shows that running code is unavailable.
 
-## Checking exercises
+### CI
 
-- `exit(0)` in learner code must not count as a pass. The test harness has to
-  report explicitly that every test ran.
-- Learner code shares a process with the tests, so a determined learner can fake
-  a pass. That only cheats themselves.
-- Compiler errors should refer to the learner's file and line numbers, not to
-  the generated test wrapper.
+CI runs the tests and `stack up` on GitHub's machines, which may not allow the sandbox. The
+prototype finds out.
+
+- If it works there, the runner's tests and the end-to-end tests use it.
+- If not, the tests that need the sandbox are skipped in CI with a visible notice and have to
+  be run in the dev shell. `stack up` then starts without a runner there, and the end-to-end
+  tests cover everything except running code.
+
+## Trusting results
+
+- `exit(0)` in learner code must not count as a pass. The test program has to report
+  explicitly that every test ran.
+- Learner code shares a process with the tests, so a determined learner can fake a pass. That
+  only cheats themselves.
+- Compiler errors refer to the learner's files and line numbers, not to generated code.

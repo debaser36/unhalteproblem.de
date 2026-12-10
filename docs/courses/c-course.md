@@ -78,6 +78,11 @@ Not in the first release: files and other system calls, threads, build systems.
   to write out by hand.
 - **`printf` comes before it can be explained.** Lesson 2 introduces it as a recipe.
   Addresses are printed with `%p` and a cast to `void *`.
+- **Addresses are different on every run.** Exercises that print one have no checks (D49) and
+  run without AddressSanitizer, which would put gaps between the variables (D27). Diagrams
+  show stable example addresses (D47).
+- **Reading input is not in the outline yet.** When and whether `scanf` is taught is open.
+- **Several files** (part 4, lesson 9) use exercises with more than one file (D45).
 - **Motivation.** Beginners see no visibly useful program for a while. Diagrams and
   small, quick tasks have to carry part 1.
 - Undefined behavior (lesson 13) has no reliable output. Apart from errors reported by
