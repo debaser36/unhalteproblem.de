@@ -52,7 +52,7 @@ The runner is on the same machine as the website and the database (D6), so:
 
 Every limit is an environment variable (D29), read and validated at startup like the
 existing ones (`CONTACT_RATE_LIMIT`, ...). The names are **proposed**. Defaults are
-chosen after measuring on the real server (D41), and are
+chosen in the dev shell (D44), and are
 documented in the README of the service that reads them, not here.
 
 | Variable                    | Read by | Limits                                           |
@@ -80,6 +80,31 @@ documented in the README of the service that reads them, not here.
 - nginx and the backend limit request bodies to 32 KiB. `RUNNER_MAX_SOURCE_SIZE` has to
   stay below that, with room for the JSON around the code, or the body limit has to be
   raised for this one endpoint.
+
+## Development
+
+The dev shell runs the same sandbox as production (D44). It needs Linux. Names are
+**proposed**.
+
+- **`stack up` also starts the runner**, so exercises work in the local website. There is
+  no mode without the sandbox, not even for development: code that only works outside it
+  would fail in production.
+- **`stack sandbox file.c`** compiles and runs one file in the sandbox and prints the
+  result, the time and the memory used. It needs neither the website nor the database.
+- **One definition for both.** The toolchain and the sandbox's configuration are in one
+  Nix file, which the dev shell and the production module use. What is tested is what is
+  deployed.
+- **The server's size is simulated.** The runner and its sandboxes get a CPU quota of 4
+  cores, like the server. The laptop has less memory than the server, so limits that
+  work on it also fit there.
+- **The attack tests are part of the runner's test suite** and run in the dev shell, so
+  every change to the sandbox is tested against them.
+
+On the laptop the sandbox runs as a normal user, on the server as a system service. The
+**self-test at startup** covers such differences: it runs a small program under gdb and one
+with AddressSanitizer, and checks that the network and the host's files are out of reach
+and that the memory limit works. If one of these fails, the runner refuses all runs and
+logs why, and the website shows that running code is unavailable.
 
 ## Checking exercises
 

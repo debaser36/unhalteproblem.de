@@ -224,6 +224,8 @@ folders with starter code, a reference solution and tests.
 
 ## D29: Limits are environment variables
 
+> **Changed:** the values are chosen in the dev shell, not by measuring on the server (D44).
+
 - Every limit of the code runner is an environment variable. This spec names the
   limits but sets no values: they depend on the server and are chosen after measuring
   on it.
@@ -292,8 +294,31 @@ folders with starter code, a reference solution and tests.
 
 ## D41: The laptop stands in for the server
 
+> **Changed:** the limits do not have to be measured on the server (D44).
+
 - The sandbox prototype is built and tested on Nico's laptop. We assume that gcc, gdb
   and everything else it needs also runs on the real server.
 - **Cost:** the laptop answers whether the tools work together inside the sandbox, not
   how fast the server is or how many runs it can take. The limits (D29) still have to be
   measured on the server before the runner is switched on.
+
+## D42: The roles are accepted
+
+- The roles and who may do what, as described in [editor.md](editor.md).
+
+## D43: Videos are MP4 or WebM, captions are optional
+
+- MP4 with H.264 video and AAC audio, or WebM with VP9 video and Opus audio. One file
+  per video is enough, since all current browsers play both.
+- At most 1080p and 500 MB per file.
+- Other formats and codecs, and larger files, are refused.
+
+## D44: The sandbox is developed and tested in the dev shell
+
+- The dev shell runs the real sandbox, so nothing has to be tested on the server. See
+  "Development" in [code-runner.md](code-runner.md).
+- The server has 4 cores and up to 24 GB of memory for this, which is enough for the
+  courses. The limits (D29) are chosen in the dev shell with the runner held to 4 cores.
+- **Cost:** differences between the laptop and the server, such as the kernel, only show
+  after deploying. **Proposed:** the runner tests its sandbox whenever it starts, and
+  refuses to run code if that fails.

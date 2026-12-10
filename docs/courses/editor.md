@@ -167,7 +167,8 @@ exchange format.
 Until uploads on the website exist, videos are uploaded with the script from D19. It
 registers each video for one course in the database, and that course's editors can pick
 it. A `video` block refers to the video's ID, so uploads can be added later without
-changing lessons. Uploads on the website need encoding in a sandbox, a size limit and a
+changing lessons. The script accepts and produces only the formats and sizes from D43. Captions can
+be added to a video but are not required. Uploads on the website need encoding in a sandbox, a size limit and a
 quota per course.
 
 ## Data

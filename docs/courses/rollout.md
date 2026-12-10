@@ -7,12 +7,13 @@ to `main`. **Proposed** order:
 
 1. **Sandbox prototype** on the laptop, as a stand-in for the server (D41). It answers:
    does gVisor (or nsjail) run gcc, gdb and AddressSanitizer, how long does a run take, and how many fit at the
-   same time? If gdb does not work, D13 and D14 have to be decided again.
+   same time? If gdb does not work, D13 and D14 have to be decided again. The result is
+   `stack sandbox`, which the later steps build on (D44).
 2. **Courses domain:** the `courseEditor:<course>` role, contract, migrations, drafts,
    versions, and creating and deleting a course.
 3. **Lesson page:** text, video, quiz, answer and gaps blocks, split screen.
 4. **Editor:** outline, lessons and the blocks of step 3, preview.
-5. **Runner service:** queue, limits, `output` checks, and the exercise block for
+5. **Runner service:** started by `stack up`, queue, limits, `output` checks, and the exercise block for
    learners and in the editor.
 6. **Memory:** the memory reader, `memory` checks, recording and diagrams (D22).
 7. **More checks:** `function` and `tests`, hints and solution.
@@ -41,15 +42,16 @@ below, then `editors` while the course is written, and `everyone` at the release
 
 ## Before the runner is switched on for anyone
 
-- The sandbox works on the real server, and the limits have been measured there (D41).
+- The limits are chosen, and the self-test at startup works (D44).
 - Review by the `effect-reviewer` agent and `/security-review`.
-- Attack tests against the sandbox: fork bomb, memory and disk exhaustion, endless
+- Attack tests against the sandbox, in the dev shell: fork bomb, memory and disk exhaustion, endless
   output, network access, reading host files, `#include` of host files.
 
 ## Before the release
 
 - Both reviews for the branches that touch authorization and sessions, as `CLAUDE.md`
   requires: the role (step 2), publishing (step 8), progress and login (step 9).
-- A load test with a full queue, while checking that the website stays fast.
+- A load test in the dev shell with a full queue, while checking that the website stays
+  fast.
 - Backups include all course tables and the video files, and a restore has been tried.
   Git no longer has a copy of the content.
