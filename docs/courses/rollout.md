@@ -5,8 +5,8 @@ video uploads on the website (D18, D35, D37, D38). Internally
 it is built in steps, riskiest first. Each step is a branch of its own that can be merged
 to `main`. **Proposed** order:
 
-1. **Sandbox prototype** on the real server. It answers: does gVisor (or nsjail)
-   run gcc, gdb and AddressSanitizer, how long does a run take, and how many fit at the
+1. **Sandbox prototype** on the laptop, as a stand-in for the server (D41). It answers:
+   does gVisor (or nsjail) run gcc, gdb and AddressSanitizer, how long does a run take, and how many fit at the
    same time? If gdb does not work, D13 and D14 have to be decided again.
 2. **Courses domain:** the `courseEditor:<course>` role, contract, migrations, drafts,
    versions, and creating and deleting a course.
@@ -41,6 +41,7 @@ below, then `editors` while the course is written, and `everyone` at the release
 
 ## Before the runner is switched on for anyone
 
+- The sandbox works on the real server, and the limits have been measured there (D41).
 - Review by the `effect-reviewer` agent and `/security-review`.
 - Attack tests against the sandbox: fork bomb, memory and disk exhaustion, endless
   output, network access, reading host files, `#include` of host files.

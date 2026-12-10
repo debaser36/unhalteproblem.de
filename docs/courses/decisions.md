@@ -289,3 +289,11 @@ folders with starter code, a reference solution and tests.
 ## D40: Unpublishing by an admin locks a course
 
 - Its editors cannot publish it again until an admin or superAdmin unlocks it.
+
+## D41: The laptop stands in for the server
+
+- The sandbox prototype is built and tested on Nico's laptop. We assume that gcc, gdb
+  and everything else it needs also runs on the real server.
+- **Cost:** the laptop answers whether the tools work together inside the sandbox, not
+  how fast the server is or how many runs it can take. The limits (D29) still have to be
+  measured on the server before the runner is switched on.

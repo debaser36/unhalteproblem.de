@@ -33,7 +33,7 @@ The runner is on the same machine as the website and the database (D6), so:
 - **Kernel exposure is the main risk.** A plain container shares the host's
   kernel. **Proposed:** gVisor, which puts its own kernel between the program and
   the host. nsjail or bubblewrap with a strict seccomp filter is the lighter
-  alternative. A prototype on the real server decides.
+  alternative. The prototype decides (D41).
 - The runner and all its sandboxes share one systemd slice with fixed CPU, memory
   and process limits, and a lower CPU weight than nginx, Postgres and the backend.
 - Only the backend can reach the runner, and sandboxes have no network at all,
@@ -52,7 +52,7 @@ The runner is on the same machine as the website and the database (D6), so:
 
 Every limit is an environment variable (D29), read and validated at startup like the
 existing ones (`CONTACT_RATE_LIMIT`, ...). The names are **proposed**. Defaults are
-chosen after the sandbox prototype has been measured on the real server, and are
+chosen after measuring on the real server (D41), and are
 documented in the README of the service that reads them, not here.
 
 | Variable                    | Read by | Limits                                           |
