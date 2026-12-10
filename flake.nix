@@ -105,6 +105,15 @@
             pkgs.postgresql
             pkgs.curl
             pkgs.jq
+          ]
+          # The code runner's sandbox prototype (docs/courses/code-runner.md):
+          # the candidates for the sandbox, and the debugger that reads
+          # memory inside it. gcc comes with mkShell.
+          ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+            pkgs.gdb
+            pkgs.gvisor
+            pkgs.nsjail
+            pkgs.bubblewrap
           ];
 
           # `stack shot` drives this Chromium through playwright-core.
