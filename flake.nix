@@ -76,6 +76,13 @@
           '';
         };
 
+        # The code runner's toolchain and gVisor sandbox (Linux only), shared
+        # by `stack sandbox` and later the production module.
+        sandbox = import ./nix/sandbox.nix { inherit pkgs; };
+        # From the system name, not pkgs: the output names depend on it, and
+        # evaluating pkgs for every system fails (x86_64-darwin is dropped).
+        isLinux = nixpkgs.lib.hasSuffix "-linux" system;
+
         # The local stack for trying a feature in the real app. node and pnpm
         # come from the dev shell.
         stack = pkgs.writeShellApplication {
@@ -87,7 +94,11 @@
             pkgs.coreutils
             pkgs.util-linux
           ];
-          runtimeEnv.STACK_SHOT_SCRIPT = ./nix/stack-shot.mjs;
+          runtimeEnv = {
+            STACK_SHOT_SCRIPT = ./nix/stack-shot.mjs;
+          } // lib.optionalAttrs isLinux {
+            STACK_SANDBOX = "${sandbox.sandbox}/bin/sandbox";
+          };
           text = builtins.readFile ./nix/stack.sh;
         };
       in
@@ -106,14 +117,12 @@
             pkgs.curl
             pkgs.jq
           ]
-          # The code runner's sandbox prototype (docs/courses/code-runner.md):
-          # the candidates for the sandbox, and the debugger that reads
-          # memory inside it. gcc comes with mkShell.
-          ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+          # The code runner's sandbox (gVisor, D58) and the debugger that reads
+          # memory inside it, for trying things outside `stack sandbox`. gcc
+          # comes with mkShell.
+          ++ lib.optionals isLinux [
             pkgs.gdb
             pkgs.gvisor
-            pkgs.nsjail
-            pkgs.bubblewrap
           ];
 
           # `stack shot` drives this Chromium through playwright-core.
@@ -141,6 +150,10 @@
         };
 
         packages.backend = backend;
+      } // nixpkgs.lib.optionalAttrs isLinux {
+        # `nix run .#sandbox -- file.c`, the same as `stack sandbox file.c`.
+        packages.sandbox = sandbox.sandbox;
+      } // {
 
         # The backend's OCI image: Node, the bundle and CA certificates, nothing
         # else (no shell, no package manager). It runs as an unprivileged user

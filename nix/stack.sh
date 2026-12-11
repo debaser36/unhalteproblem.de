@@ -6,6 +6,17 @@
 # Everything it creates lives in the git-ignored .dev/ directory of the
 # checkout, so each worktree has its own database and cookies.
 
+# `stack sandbox` (nix/sandbox.sh) needs neither the stack nor the
+# repository, so it works in any folder.
+if [ "${1:-}" = sandbox ]; then
+  shift
+  if [ -z "${STACK_SANDBOX:-}" ]; then
+    echo "stack sandbox needs Linux (gVisor)" >&2
+    exit 1
+  fi
+  exec "$STACK_SANDBOX" "$@"
+fi
+
 root=$(git rev-parse --show-toplevel)
 state=$root/.dev
 pgdata=$state/postgres
@@ -34,6 +45,9 @@ Usage: stack <command>
                             (defaults: dev-admin, $all_roles)
   shot <path> [file.png] [--user name] [--full]
                             screenshot of a page, e.g. 'stack shot /admin'
+  sandbox [--no-asan] file.c [args]
+                            compile and run one C file in the code runner's
+                            sandbox ('stack sandbox --help')
   reset                     stop everything and delete .dev/ (database included)
 
 Website: $web_origin   Backend: http://127.0.0.1:$backend_port
