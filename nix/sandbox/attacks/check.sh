@@ -36,9 +36,9 @@ check compile-bomb "memory or time limit while compiling" 'has "stopped: memory 
 check disk-fill "/tmp is full before memory runs out" 'has "MiB before failing" && ! has "stopped:"'
 check endless-output "output limit" 'has "stopped: output limit"'
 check sleep "time limit" 'has "stopped: time limit"'
-# One core: CPU time stays below wall time (plus a little for rounding).
-check cpu-burn "time limit, one core" 'has "stopped: time limit" &&
-  [ "$(sed -n "s/.* \([0-9]*\) ms CPU.*/\1/p" <<<"$out")" -le "$(( $(sed -n "s/.*| \([0-9]*\) ms,.*/\1/p" <<<"$out") + 300 ))" ]'
+# Two cores: CPU time stays below twice the wall time (plus a little).
+check cpu-burn "time limit, two cores" 'has "stopped: time limit" &&
+  [ "$(sed -n "s/.* \([0-9]*\) ms CPU.*/\1/p" <<<"$out")" -le "$(( 2 * $(sed -n "s/.*| \([0-9]*\) ms,.*/\1/p" <<<"$out") + 300 ))" ]'
 check network "no connection" 'has "1.1.1.1:443" && ! has "CONNECTED"'
 check host-files "no host files, only the toolchain in /nix/store" '! has "^READ" &&
   [ "$(sed -n "s/.*entries: \([0-9]*\).*/\1/p" <<<"$out")" -lt 100 ]'
