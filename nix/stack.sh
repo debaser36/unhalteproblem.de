@@ -6,7 +6,7 @@
 # Everything it creates lives in the git-ignored .dev/ directory of the
 # checkout, so each worktree has its own database and cookies.
 
-# `stack sandbox` (nix/sandbox.sh) needs neither the stack nor the
+# `stack sandbox` (nix/sandbox/sandbox.sh) needs neither the stack nor the
 # repository, so it works in any folder.
 if [ "${1:-}" = sandbox ]; then
   shift

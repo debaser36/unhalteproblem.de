@@ -78,7 +78,7 @@
 
         # The code runner's toolchain and gVisor sandbox (Linux only), shared
         # by `stack sandbox` and later the production module.
-        sandbox = import ./nix/sandbox.nix { inherit pkgs; };
+        sandbox = import ./nix/sandbox { inherit pkgs; };
         # From the system name, not pkgs: the output names depend on it, and
         # evaluating pkgs for every system fails (x86_64-darwin is dropped).
         isLinux = nixpkgs.lib.hasSuffix "-linux" system;
