@@ -28,7 +28,9 @@ browser -> nginx -> backend container -- Unix socket --> runner service -> sandb
   (**Proposed:** `lib/runner-api`). `lib/api` is the contract with the website and does not
   mention the runner's internals.
 - The runner has no secrets and no database access, and its own unprivileged user.
-- systemd hands it a part of the cgroup tree, in which it creates one group per run.
+- systemd hands it a part of the cgroup tree (`Delegate=yes`), in which it creates one group
+  per run. The runner itself sits in a group of its own beside them, so it survives when a
+  run is killed and can still read what the run used.
 
 ## Sandbox
 
@@ -50,7 +52,7 @@ host's `127.0.0.1`, a read-only toolchain, and a small temporary directory.
 
 ### The toolchain
 
-gcc runs **without the Nix wrappers** (`nix/sandbox.nix` writes out the flags they would
+gcc runs **without the Nix wrappers** (`nix/sandbox/` writes out the flags they would
 add):
 
 - **Starting a process costs about 50 ms in gVisor**, against 1 ms natively. Nix's `ld`
@@ -74,12 +76,18 @@ Measured on the laptop with gVisor's default platform (systrap) and without root
 | Build of hello world inside a running sandbox | about 0.5 s, with AddressSanitizer 0.7–0.8 s |
 | `stack sandbox file.c`, start to end          | about 1.1 s with AddressSanitizer            |
 | gdb, one start inside the sandbox             | 1–1.5 s                                      |
+| CPU time of one sandbox, doing nothing        | about 0.9 s                                  |
+| CPU time of hello world with AddressSanitizer | about 2.1 s                                  |
+| Memory of one sandbox                         | 31 MiB empty, about 45 MiB for hello world   |
+| Host threads of one sandbox                   | about 170                                    |
 
 - **gcc, gdb and AddressSanitizer work**, including its leak check, which needs `ptrace`.
   gVisor implements `ptrace` itself, so gdb needs nothing from the host's kernel.
 - **gdb cannot switch off address randomization** in gVisor. Addresses differ on every run.
 - **KVM was not tried:** the laptop has no `/dev/kvm`, and the server may not have one
   either. The default platform is fast enough apart from process starts.
+- **CPU is the bottleneck, not memory.** gVisor needs about 2 s of CPU time for the smallest
+  run, so one core handles about one run every two seconds.
 
 ## Runs and the queue
 
@@ -133,6 +141,28 @@ shell (D44) and documented in the README of the service that reads them, not her
 - nginx gives up on a response after 60 seconds by default. The longest wait in the queue and
   the longest run together have to stay below that, or the limit is raised for this endpoint.
 
+### Limits of one run
+
+Each run has its own cgroup (see [Placement](#placement-d51)). How the limits are enforced
+is tested by the attack tests (`nix/sandbox/attacks/`):
+
+- **Memory** (`RUNNER_MEMORY_LIMIT`) covers everything of the run: gVisor itself (30–45 MiB),
+  the compiler, the program and `/tmp`, which lives in memory. Going over kills the whole
+  run (`memory.oom.group`), and the runner reports it as such. A macro bomb in the compiler
+  stops the same way.
+- **`/tmp` has a size of its own** (64 MiB), smaller than the memory limit, so filling it
+  fails with an error instead of killing the run.
+- **Processes** (`RUNNER_PROCESS_LIMIT`) are counted inside gVisor (`RLIMIT_NPROC`), so
+  `fork` fails in the program. The host only sees gVisor's own threads, about 170, and its
+  limit is a safety net far above that: when gVisor hits it, gVisor crashes instead of
+  refusing the `fork`.
+- **Output** (`RUNNER_OUTPUT_LIMIT`): the runner stops reading at the limit and kills the
+  run. gVisor does not pass the closed pipe on to the program as `SIGPIPE`, so the program
+  would otherwise write on until the time limit.
+- **CPU:** one core per run (`cpu.max`). More threads only share that core.
+- **Time** (`RUNNER_TIMEOUT`): the run is killed when it is over. Killing the cgroup ends
+  everything in it, gVisor's helper processes included.
+
 ## Development
 
 The dev shell runs the same sandbox as production (D44). It needs Linux. Names are
@@ -141,17 +171,19 @@ The dev shell runs the same sandbox as production (D44). It needs Linux. Names a
 - **`stack up` also starts the runner**, so exercises work in the local website. Code never
   runs without the sandbox, not even in development.
 - **`stack sandbox file.c`** compiles and runs one file in the sandbox and prints the result,
-  the time and the memory used. It needs neither the website nor the database. It exists, and
-  the memory used is still missing (it comes with the limits per run). `stack sandbox --exec`
-  runs any command in the sandbox, e.g. gdb.
+  the time, CPU time and memory used. It needs neither the website nor the database. It has
+  the limits of one run, read from the same variables as the runner, with the prototype's
+  defaults (`stack sandbox --help`). `stack sandbox --exec` runs any command in the sandbox,
+  e.g. gdb. It needs a systemd user session, which hands it the cgroup.
 - **One definition for both.** The toolchain and the sandbox's configuration are in
-  `nix/sandbox.nix`, which the dev shell and the production module use. What is tested is
+  `nix/sandbox/`, which the dev shell and the production module use. What is tested is
   what is deployed.
 - **The server's size is simulated.** The whole stack, website and database included, is held
   to 4 cores, and the runner gets fewer through `RUNNER_CPU_LIMIT`. The laptop has less
   memory than the server, so limits that work on it also fit there.
 - **The attack tests are part of the runner's test suite**, so every change to the sandbox is
-  tested against them.
+  tested against them. Until the runner exists they are C files in `nix/sandbox/attacks/`,
+  checked by `nix/sandbox/attacks/check.sh` (about a minute).
 
 On the laptop the sandbox runs as a normal user, on the server as a system service. The
 **self-test at startup** covers such differences: it runs a small program under gdb and one

@@ -9,7 +9,9 @@ first. Each step is a branch of its own that can be merged to `main`. **Proposed
      D14 have to be decided again. **Answered:** gVisor runs all three, without root.
    - How long does a run take, and how many fit at the same time on 4 cores that are shared
      with the website?
-   - Do limits per run work as a normal user and as a system service?
+   - Do limits per run work as a normal user and as a system service? **Partly answered:** they
+     work as a normal user (`stack sandbox`, attack tests). The system service follows in
+     step 5.
    - Can variables be read at the end of a function, and is uninitialized memory the same on
      every run? **Partly answered:** gdb reads variables at a breakpoint, and a fixed pattern
      makes uninitialized memory the same. Stopping at the end of any function is still open.
@@ -61,6 +63,7 @@ then `editors` while the course is written, and `everyone` at the release.
 - Review by the `effect-reviewer` agent and `/security-review`.
 - Attack tests against the sandbox, in the dev shell: fork bomb, memory and disk exhaustion,
   endless output, network access, reading host files, `#include` of host files.
+  They exist in `nix/sandbox/attacks/` and pass as a normal user, with the prototype's limits.
 
 ## Before the release
 
