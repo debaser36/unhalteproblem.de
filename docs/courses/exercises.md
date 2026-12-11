@@ -169,6 +169,20 @@ bytes and value, and what a pointer points to, grouped by stack frame, heap and 
 - **One gdb session per run reads everything.** Starting gdb takes 1–1.5 s in the sandbox, so
   it is not started once per check. It runs with `set startup-with-shell off`: the sandbox
   has no `/bin/sh`, and it saves a process start.
+- **The end of a function is found in the machine code,** not in the line table: a whole
+  function can be on one line, and then its "last line" is also its first. At `-O0` gcc ends
+  every function with one shared epilogue (`leave; ret` or `pop %rbp; ret` on x86-64), and
+  gdb's Python stops at its first instruction, where the frame and its locals are still
+  intact. The prototype shows this for several returns, a return inside a loop, a function
+  without `return`, recursion (each call ends once) and a one-line function.
+- **A function without an epilogue never returns.** gcc knows that `exit` does not return and
+  leaves the epilogue out, so the reader can say "never returns" before running anything,
+  and reports it per function instead of failing.
+- Breakpoints are set after the program is loaded (`starti`), because the executable is
+  position-independent and has no fixed addresses before.
+- The epilogue differs between processors. On arm64 it is `ldp x29, x30, [sp], #N; ret`
+  instead. The server is an ARM machine and the laptop an x86-64 one, so the reader knows
+  both.
 - Following pointers has limits on depth and size, since a linked list can be circular.
 - **Uninitialized memory** contains leftovers that differ between runs. **Proposed:** builds
   for the memory reader fill it with a fixed pattern (gcc's `-ftrivial-auto-var-init=pattern`,

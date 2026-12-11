@@ -222,6 +222,35 @@ never change, so a replaced decision keeps its number and names its successor.
   runs without the Nix wrappers. A sandbox takes about 0.35 s to start.
 - nsjail and bubblewrap are no longer considered.
 
+### D59: Default limits, measured on the laptop
+
+- **Why:** the prototype measured them in the dev shell (D44, [code-runner.md](code-runner.md)).
+  They are the reference until they are measured again on the server, which is an ARM machine
+  (Ampere, aarch64) while the laptop is an Intel x86-64 one.
+
+| Variable                    | Default  | Based on                                                        |
+| --------------------------- | -------- | --------------------------------------------------------------- |
+| `RUNNER_ACCESS`             | `off`    | The rollout switches it on after the reviews                    |
+| `RUNNER_RATE_LIMIT`         | 10       | Not measured: a learner clicking Run every few seconds          |
+| `RUNNER_RATE_LIMIT_WINDOW`  | 1 minute | Not measured                                                    |
+| `RUNNER_CLIENT_CONCURRENCY` | 1        | One person never needs two runs at once                         |
+| `RUNNER_MAX_SOURCE_SIZE`    | 16 KiB   | Half the 32 KiB request limit, room for the JSON around it      |
+| `RUNNER_CONCURRENCY`        | 3        | One run per core of `RUNNER_CPU_LIMIT`; more only slows runs    |
+| `RUNNER_CPU_LIMIT`          | 3        | 4 cores, one stays with the website and the database            |
+| `RUNNER_QUEUE_LENGTH`       | 25       | About 20 s of runs at the measured 1.4 runs per second          |
+| `RUNNER_QUEUE_TIMEOUT`      | 20 s     | Wait and run together stay well below nginx's 60 s              |
+| `RUNNER_TIMEOUT`            | 10 s     | The smallest run takes 1.4 s, a full check several builds       |
+| `RUNNER_PROGRAM_TIMEOUT`    | 3 s      | One program start with AddressSanitizer takes about 0.2 s       |
+| `RUNNER_MEMORY_LIMIT`       | 256 MiB  | gVisor and hello world 45 MiB, gdb 67 MiB, plus `/tmp` (64 MiB) |
+| `RUNNER_PROCESS_LIMIT`      | 32       | Counted inside gVisor; exercises need a handful                 |
+| `RUNNER_OUTPUT_LIMIT`       | 64 KiB   | Far more than an exercise prints; endless output stops at once  |
+
+- **Fixed, not variables:** two cores per run, 64 MiB for `/tmp`, and 1024 host tasks per run
+  as a safety net (gVisor alone runs about 170).
+- **Cost:** the CPU numbers can differ noticeably on the server, so `RUNNER_CONCURRENCY`,
+  the queue and the timeouts are the first to check there. The rate limit is a guess and is
+  adjusted once real learners use it.
+
 ## Accounts and progress
 
 ### D3: Courses are open, progress needs an account

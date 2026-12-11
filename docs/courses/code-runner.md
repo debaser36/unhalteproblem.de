@@ -76,8 +76,8 @@ Measured on the laptop with gVisor's default platform (systrap) and without root
 | Build of hello world inside a running sandbox | about 0.5 s, with AddressSanitizer 0.7–0.8 s |
 | `stack sandbox file.c`, start to end          | about 1.1 s with AddressSanitizer            |
 | gdb, one start inside the sandbox             | 1–1.5 s                                      |
-| CPU time of one sandbox, doing nothing        | about 0.9 s                                  |
-| CPU time of hello world with AddressSanitizer | about 2.1 s                                  |
+| CPU time of one sandbox, doing nothing        | about 0.7 s                                  |
+| CPU time of hello world with AddressSanitizer | about 1.8 s                                  |
 | Memory of one sandbox                         | 31 MiB empty, about 45 MiB for hello world   |
 | Host threads of one sandbox                   | about 170                                    |
 
@@ -85,9 +85,46 @@ Measured on the laptop with gVisor's default platform (systrap) and without root
   gVisor implements `ptrace` itself, so gdb needs nothing from the host's kernel.
 - **gdb cannot switch off address randomization** in gVisor. Addresses differ on every run.
 - **KVM was not tried:** the laptop has no `/dev/kvm`, and the server may not have one
-  either. The default platform is fast enough apart from process starts.
-- **CPU is the bottleneck, not memory.** gVisor needs about 2 s of CPU time for the smallest
-  run, so one core handles about one run every two seconds.
+  either. The default platform is fast enough apart from process starts. How it does on ARM
+  is checked on the server.
+- **CPU is the bottleneck, not memory.** The smallest run needs about 1.8 s of CPU time. Of
+  a hello world with AddressSanitizer, starting the sandbox takes 0.7 s, starting gcc and
+  reading headers 0.3 s, compiling 0.1 s, linking 0.3 s (0.5 s with AddressSanitizer) and
+  running 0.2 s (AddressSanitizer's start, 0.05 s without). The compiler's own work is
+  small: the cost is starting processes and reading their files in a fresh sandbox.
+- **`--file-access-mounts=exclusive` saves 11 %**: gVisor may cache what it reads from the
+  bind mounts, which nobody changes from outside. Fewer mounts, the overlay options, a
+  larger dentry cache and the Go runtime's settings change nothing worth having.
+  `--directfs=false` and the ptrace platform are slower.
+- **What would lower it further** changes the design: sandboxes started ahead of time
+  (shorter waits, same CPU), restoring a prepared sandbox from a checkpoint, or reusing a
+  sandbox for several runs, which this spec rules out (a fresh sandbox per run).
+
+#### Runs at the same time
+
+The whole stack held to 4 cores, `runner.slice` to 3 of them with a lower CPU weight
+(`RUNNER_CPU_LIMIT=3`), hello world with AddressSanitizer in a loop, 40 s per row:
+
+| Runs at once | Runs per minute | Time per run (p50) | Backend `/ready` (p95, max) |
+| ------------ | --------------- | ------------------ | --------------------------- |
+| none         |                 |                    | 4 ms, 4 ms                  |
+| 1            | 42              | 1.4 s              | 3 ms, 4 ms                  |
+| 2            | 69              | 1.7 s              | 4 ms, 5 ms                  |
+| 3            | 81–86           | 2.2–2.3 s          | 5 ms, 10 ms                 |
+| 4            | 78              | 3.2 s              | 5 ms, 11 ms                 |
+| 6            | 71              | 5.4 s              | 5 ms, 8 ms                  |
+
+- **As many runs at once as `RUNNER_CPU_LIMIT` has cores.** More runs do not finish more:
+  each one gets slower, and the total drops a little. The rest waits in the queue.
+- **The website stays fast at full load.** The core left over and the lower CPU weight are
+  enough.
+- **Two cores per run:** gVisor starts on several cores at once, so a single run takes 1.4 s
+  instead of 2 s with one core. At full load it makes no difference.
+- About 1.4 runs per second at most. With a queue wait of up to 20 s that is a queue of about
+  25 runs, and wait and run together stay well below nginx's 60 s.
+- **These are laptop numbers** (Intel i7-8650U, 4 of its cores). The server is an ARM machine
+  (Ampere, aarch64), so they are measured again there. Until then they are the reference,
+  and the defaults (D59) are based on them.
 
 ## Runs and the queue
 
@@ -106,7 +143,8 @@ Measured on the laptop with gVisor's default platform (systrap) and without root
 
 Every limit is an environment variable (D29), read and validated at startup like the existing
 ones (`CONTACT_RATE_LIMIT`, ...). The names are **proposed**. Defaults are chosen in the dev
-shell (D44) and documented in the README of the service that reads them, not here.
+shell (D44) and listed in D59, until the README of the service that reads them takes them
+over.
 
 | Variable                    | Read by | Limits                                           |
 | --------------------------- | ------- | ------------------------------------------------ |
@@ -159,7 +197,8 @@ is tested by the attack tests (`nix/sandbox/attacks/`):
 - **Output** (`RUNNER_OUTPUT_LIMIT`): the runner stops reading at the limit and kills the
   run. gVisor does not pass the closed pipe on to the program as `SIGPIPE`, so the program
   would otherwise write on until the time limit.
-- **CPU:** one core per run (`cpu.max`). More threads only share that core.
+- **CPU:** two cores per run (`cpu.max`), and all runs together share `RUNNER_CPU_LIMIT` in
+  one slice. More threads only share those cores.
 - **Time** (`RUNNER_TIMEOUT`): the run is killed when it is over. Killing the cgroup ends
   everything in it, gVisor's helper processes included.
 
@@ -181,6 +220,8 @@ The dev shell runs the same sandbox as production (D44). It needs Linux. Names a
 - **The server's size is simulated.** The whole stack, website and database included, is held
   to 4 cores, and the runner gets fewer through `RUNNER_CPU_LIMIT`. The laptop has less
   memory than the server, so limits that work on it also fit there.
+  Without root, systemd does not hand out the `cpuset` controller, so `AllowedCPUs` is
+  silently ignored. Pinning with `taskset -c 0-3` works instead, and child processes keep it.
 - **The attack tests are part of the runner's test suite**, so every change to the sandbox is
   tested against them. Until the runner exists they are C files in `nix/sandbox/attacks/`,
   checked by `nix/sandbox/attacks/check.sh` (about a minute).

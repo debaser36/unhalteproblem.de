@@ -4,8 +4,10 @@ Nothing blocks the start. Answers move to [decisions.md](decisions.md).
 
 ## Answered by the sandbox prototype (step 1 of the rollout)
 
-- The questions listed there
-- The defaults for the limits in [code-runner.md](code-runner.md) (D44)
+- The questions listed there, on the laptop. The defaults for the limits are D59 (D58 for
+  the sandbox).
+- **Still to measure on the server** (ARM), with the runner service in step 5: run times,
+  runs at the same time, gVisor's platform on ARM, limits as a system service.
 
 ## To decide before the step that needs them
 

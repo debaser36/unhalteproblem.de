@@ -8,13 +8,16 @@ first. Each step is a branch of its own that can be merged to `main`. **Proposed
    - Does gVisor (or nsjail) run gcc, gdb and AddressSanitizer? If gdb does not work, D13 and
      D14 have to be decided again. **Answered:** gVisor runs all three, without root.
    - How long does a run take, and how many fit at the same time on 4 cores that are shared
-     with the website?
+     with the website? **Answered on the laptop:** about 1.4 s, and 3 at once on 3
+     cores, about 85 per minute, without slowing the website. To be measured again on the
+     server.
    - Do limits per run work as a normal user and as a system service? **Partly answered:** they
      work as a normal user (`stack sandbox`, attack tests). The system service follows in
      step 5.
    - Can variables be read at the end of a function, and is uninitialized memory the same on
-     every run? **Partly answered:** gdb reads variables at a breakpoint, and a fixed pattern
-     makes uninitialized memory the same. Stopping at the end of any function is still open.
+     every run? gdb reads variables at a breakpoint, and a fixed pattern
+     makes uninitialized memory the same. **Answered:** gdb stops at the end of any function,
+     found in the machine code (see [exercises.md](exercises.md)).
 2. **Courses domain:** the `courseEditor:<course>` role, contract, migrations, drafts,
    versions, the lesson format, and creating and deleting a course.
 3. **Lesson page:** text, quiz, answer and gaps blocks, split screen. Videos: the block, the
