@@ -122,8 +122,8 @@ and the website shows that running code is unavailable.
 
 ### CI
 
-CI runs the tests and `stack up` on GitHub's machines, which may not allow the sandbox. The
-prototype finds out.
+CI runs the tests and `stack up` on GitHub's machines, which may not allow the sandbox. This is
+found out with the runner service (step 5 of the rollout), not in the prototype.
 
 - If it works there, the runner's tests and the end-to-end tests use it.
 - If not, the tests that need the sandbox are skipped in CI with a visible notice and have to

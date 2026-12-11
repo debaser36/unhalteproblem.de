@@ -12,7 +12,6 @@ first. Each step is a branch of its own that can be merged to `main`. **Proposed
    - Do limits per run work as a normal user and as a system service?
    - Can variables be read at the end of a function, and is uninitialized memory the same on
      every run?
-   - Does the sandbox work on GitHub's CI machines?
 2. **Courses domain:** the `courseEditor:<course>` role, contract, migrations, drafts,
    versions, the lesson format, and creating and deleting a course.
 3. **Lesson page:** text, quiz, answer and gaps blocks, split screen. Videos: the block, the
@@ -21,7 +20,8 @@ first. Each step is a branch of its own that can be merged to `main`. **Proposed
    import.
 5. **Runner service:** the native service and its socket, queue, limits, the exercise block
    for learners and in the course editor with several files and locked code, Run, and `output`
-   checks.
+   checks. Whether the sandbox works on GitHub's CI machines is found out here, not in
+   step 1.
 6. **Memory:** the memory reader, `memory` checks, recording and diagrams (D22).
 7. **More checks:** `function` and `tests`, hints and solution.
 8. **Publishing:** the background job with all checks, restoring, unpublishing and locks, and
