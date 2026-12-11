@@ -82,6 +82,7 @@ never change, so a replaced decision keeps its number and names its successor.
 - gdb reads variables by name, so learners write plain C without helper macros.
 - **Cost:** slower runs and a bigger sandbox. gdb needs `ptrace`, which strict sandboxes
   restrict, so the prototype has to show that it works inside.
+- **The prototype shows it works** in gVisor, without root. One gdb start costs 1–1.5 s.
 
 ### D14: Memory diagrams are recorded from real code
 
@@ -111,6 +112,8 @@ never change, so a replaced decision keeps its number and names its successor.
 - It does not find reads of uninitialized variables. Compiler warnings find some of them.
 - It reserves a huge range of addresses, so memory is limited through cgroups and not through
   `ulimit -v`. Its leak check needs `ptrace`, so the prototype covers that too.
+- **The prototype shows both work** in gVisor, the leak check included, as long as the build
+  passes `-O0` (see the toolchain in [code-runner.md](code-runner.md)).
 
 ### D30: The structure of an exercise is accepted
 
@@ -209,6 +212,15 @@ never change, so a replaced decision keeps its number and names its successor.
 
 - After the toolchain has changed, all published reference solutions are checked again.
   Failures are shown to editors and admins. Nothing is unpublished automatically.
+
+### D58: The sandbox is gVisor
+
+- **Why:** it puts its own kernel between learners' code and the host, which holds the
+  database (D6). The prototype shows that gcc, gdb and AddressSanitizer with its leak check
+  run in it without root, and gdb's `ptrace` never reaches the host's kernel.
+- **Cost:** starting a process takes about 50 ms, so runs have to start few of them, and gcc
+  runs without the Nix wrappers. A sandbox takes about 0.35 s to start.
+- nsjail and bubblewrap are no longer considered.
 
 ## Accounts and progress
 

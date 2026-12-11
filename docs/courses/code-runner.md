@@ -36,13 +36,50 @@ Each run gets a fresh sandbox that is destroyed afterwards: no network, not even
 host's `127.0.0.1`, a read-only toolchain, and a small temporary directory.
 
 - **Kernel exposure is the main risk,** because the database is on the same machine (D6). A
-  plain container shares the host's kernel. **Proposed:** gVisor, which puts its own kernel
-  between the program and the host. nsjail or bubblewrap with a strict seccomp filter is the
-  lighter alternative. The prototype decides.
+  plain container shares the host's kernel. The sandbox is gVisor (D58), which puts its own
+  kernel between the program and the host. It runs everything the runner needs, without root
+  (see [What the prototype showed](#what-the-prototype-showed)).
 - **Only the toolchain's own files are visible,** not the whole `/nix/store`, which shows how
-  the host is configured.
+  the host is configured. The sandbox sees the closure of the toolchain (about 60 store paths,
+  mostly gdb and its Python), read-only, plus `/src` with the learner's files, read-only, and
+  a small `/tmp` for build output. There is no `/etc`, no `/home` and no `/bin/sh`.
+- **Nothing written in the sandbox reaches the host.** `/tmp` disappears with the sandbox, so
+  all builds and program starts of one run happen in one sandbox (D52).
 - The runner and all its sandboxes share one systemd slice with limits on CPU, memory and
   processes, and a lower CPU weight than nginx, Postgres and the backend.
+
+### The toolchain
+
+gcc runs **without the Nix wrappers** (`nix/sandbox.nix` writes out the flags they would
+add):
+
+- **Starting a process costs about 50 ms in gVisor**, against 1 ms natively. Nix's `ld`
+  wrapper starts one `realpath` per library folder: 49 processes and about 3 s for hello
+  world. Unwrapped it is 7 processes and about 0.5 s.
+- **The wrappers add flags nobody sees.** Their hardening adds `_FORTIFY_SOURCE`, which warns
+  at `-O0`, and `-O2` whenever a build passes no `-O`. At `-O2` gcc removes unused
+  allocations and variables, so the leak check and gdb see something other than the
+  learner's code.
+- **Every build passes `-O` explicitly**, `-O0` for learners' code.
+- Few process starts are a goal for the whole run, not only for gcc: a shell script that
+  calls ten small tools costs half a second.
+
+### What the prototype showed
+
+Measured on the laptop with gVisor's default platform (systrap) and without root:
+
+| What                                          | Result                                       |
+| --------------------------------------------- | -------------------------------------------- |
+| Starting a sandbox                            | about 0.35 s                                 |
+| Build of hello world inside a running sandbox | about 0.5 s, with AddressSanitizer 0.7–0.8 s |
+| `stack sandbox file.c`, start to end          | about 1.1 s with AddressSanitizer            |
+| gdb, one start inside the sandbox             | 1–1.5 s                                      |
+
+- **gcc, gdb and AddressSanitizer work**, including its leak check, which needs `ptrace`.
+  gVisor implements `ptrace` itself, so gdb needs nothing from the host's kernel.
+- **gdb cannot switch off address randomization** in gVisor. Addresses differ on every run.
+- **KVM was not tried:** the laptop has no `/dev/kvm`, and the server may not have one
+  either. The default platform is fast enough apart from process starts.
 
 ## Runs and the queue
 
@@ -104,10 +141,12 @@ The dev shell runs the same sandbox as production (D44). It needs Linux. Names a
 - **`stack up` also starts the runner**, so exercises work in the local website. Code never
   runs without the sandbox, not even in development.
 - **`stack sandbox file.c`** compiles and runs one file in the sandbox and prints the result,
-  the time and the memory used. It needs neither the website nor the database.
-- **One definition for both.** The toolchain and the sandbox's configuration are in one Nix
-  file, which the dev shell and the production module use. What is tested is what is
-  deployed.
+  the time and the memory used. It needs neither the website nor the database. It exists, and
+  the memory used is still missing (it comes with the limits per run). `stack sandbox --exec`
+  runs any command in the sandbox, e.g. gdb.
+- **One definition for both.** The toolchain and the sandbox's configuration are in
+  `nix/sandbox.nix`, which the dev shell and the production module use. What is tested is
+  what is deployed.
 - **The server's size is simulated.** The whole stack, website and database included, is held
   to 4 cores, and the runner gets fewer through `RUNNER_CPU_LIMIT`. The laptop has less
   memory than the server, so limits that work on it also fit there.

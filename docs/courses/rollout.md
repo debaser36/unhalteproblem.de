@@ -6,12 +6,13 @@ first. Each step is a branch of its own that can be merged to `main`. **Proposed
 1. **Sandbox prototype** in the dev shell. The result is `stack sandbox`, which the later
    steps build on (D44). It answers:
    - Does gVisor (or nsjail) run gcc, gdb and AddressSanitizer? If gdb does not work, D13 and
-     D14 have to be decided again.
+     D14 have to be decided again. **Answered:** gVisor runs all three, without root.
    - How long does a run take, and how many fit at the same time on 4 cores that are shared
      with the website?
    - Do limits per run work as a normal user and as a system service?
    - Can variables be read at the end of a function, and is uninitialized memory the same on
-     every run?
+     every run? **Partly answered:** gdb reads variables at a breakpoint, and a fixed pattern
+     makes uninitialized memory the same. Stopping at the end of any function is still open.
 2. **Courses domain:** the `courseEditor:<course>` role, contract, migrations, drafts,
    versions, the lesson format, and creating and deleting a course.
 3. **Lesson page:** text, quiz, answer and gaps blocks, split screen. Videos: the block, the

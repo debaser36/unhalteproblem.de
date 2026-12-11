@@ -151,7 +151,9 @@ TEST(swaps_two_values) {
 
 - **Output printed before a crash must not be lost.** C holds output back when it does not go
   to a terminal, so a program that prints and then crashes would show nothing. The runner
-  makes programs write their output right away.
+  makes programs write their output right away. The prototype shows the problem: `printf`
+  before a null pointer access printed nothing. `stdbuf` is no fix, because it works through
+  `LD_PRELOAD`, which AddressSanitizer does not allow.
 - Crashes are explained: a segfault reads "Your program accessed memory it does not own",
   with the line if it is known.
 - Compiler warnings are always shown (`-Wall -Wextra`).
@@ -164,11 +166,19 @@ bytes and value, and what a pointer points to, grouped by stack frame, heap and 
 
 - gdb runs inside the sandbox, next to the learner's program, and its output is treated as
   untrusted.
+- **One gdb session per run reads everything.** Starting gdb takes 1–1.5 s in the sandbox, so
+  it is not started once per check. It runs with `set startup-with-shell off`: the sandbox
+  has no `/bin/sh`, and it saves a process start.
 - Following pointers has limits on depth and size, since a linked list can be circular.
 - **Uninitialized memory** contains leftovers that differ between runs. **Proposed:** builds
   for the memory reader fill it with a fixed pattern (gcc's `-ftrivial-auto-var-init=pattern`,
   glibc's `MALLOC_PERTURB_`). It is then the same every time, and diagrams can show it as
-  "not set yet".
+  "not set yet". The prototype shows the values are the same on every run, inside the
+  sandbox too (`0xFEFEFEFE` on the stack, `0x55555555` on the heap with
+  `MALLOC_PERTURB_=170`).
+- **Addresses differ between runs,** because gdb cannot switch off address randomization in
+  gVisor. Diagrams are recorded once and keep the addresses of that run (D47). Checks never
+  compare addresses.
 - Freed memory stays readable. Checks must not rely on it.
 
 ## Memory diagrams
