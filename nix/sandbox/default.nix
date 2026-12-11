@@ -125,15 +125,16 @@ let
     }' > $out
   '';
 
-  # `sandbox file.c`: runs one file in the sandbox, as a normal user. The
-  # prototype of the runner (`stack sandbox` calls it). Limits per run come
-  # with systemd scopes in the next step; until then only a time limit.
+  # `sandbox file.c`: runs one file in the sandbox with the limits of one run,
+  # as a normal user. The prototype of the runner (`stack sandbox` calls it).
+  # systemd-run comes from the host, so that it matches the running systemd.
   sandbox = pkgs.writeShellApplication {
     name = "sandbox";
     runtimeInputs = [
       pkgs.gvisor
       pkgs.jq
       pkgs.coreutils
+      pkgs.bash
     ];
     runtimeEnv.SANDBOX_CONFIG = configTemplate;
     runtimeEnv.SANDBOX_BUILD_AND_RUN = "${buildAndRun}/bin/build-and-run";
