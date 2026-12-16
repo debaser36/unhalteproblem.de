@@ -150,10 +150,10 @@
         };
 
         packages.backend = backend;
-      } // nixpkgs.lib.optionalAttrs isLinux {
         # `nix run .#sandbox -- file.c`, the same as `stack sandbox file.c`.
-        packages.sandbox = sandbox.sandbox;
-      } // {
+        # A null name drops the attribute, so it only exists on Linux. Keep all
+        # packages in this one set: `//` would replace `packages` as a whole.
+        packages.${if isLinux then "sandbox" else null} = sandbox.sandbox;
 
         # The backend's OCI image: Node, the bundle and CA certificates, nothing
         # else (no shell, no package manager). It runs as an unprivileged user
