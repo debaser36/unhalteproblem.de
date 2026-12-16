@@ -331,6 +331,19 @@ describe("Document", () => {
     assert.isTrue(Exit.isFailure(decode(document)));
   });
 
+  it.each(["video", "diagram", "quiz", "answer", "gaps", "exercise"])(
+    "rejects the course block %s, which only a lesson may contain",
+    (type) => {
+      const blockId = "0a1b2c3d-0001-4000-8000-000000000001";
+      assert.isTrue(
+        Exit.isFailure(
+          decode(withBlock({ type, attrs: { id: blockId }, content: [] })),
+        ),
+      );
+      assert.isTrue(Exit.isFailure(decode(withBlock({ type }))));
+    },
+  );
+
   it("accepts a tree exactly at the depth limit", () => {
     // The outermost blockquote is level 1, the text level maxDepth.
     assert.isTrue(Exit.isSuccess(decode(nested(DocumentLimits.maxDepth - 2))));
@@ -364,6 +377,30 @@ describe("Document", () => {
       "LinkMark",
       "SafeHref",
       "MediaUrl",
+    ]);
+    // Nothing of `LessonDocument` leaks in: its nodes and blocks have names
+    // of their own, and `Document` does not define a block.
+    assert.deepStrictEqual(Object.keys(definitions).sort(), [
+      "BlockquoteNode",
+      "BulletListNode",
+      "CodeBlockNode",
+      "Document",
+      "DocumentNode",
+      "HardBreakNode",
+      "HeadingNode",
+      "HorizontalRuleNode",
+      "ImageNode",
+      "LinkMark",
+      "ListItemNode",
+      "Mark",
+      "MediaUrl",
+      "OrderedListNode",
+      "ParagraphNode",
+      "SafeHref",
+      "SimpleMark",
+      "TaskItemNode",
+      "TaskListNode",
+      "TextNode",
     ]);
     // Container nodes refer back to `DocumentNode`.
     const paragraph = definitions["ParagraphNode"] as {

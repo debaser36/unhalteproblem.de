@@ -19,6 +19,7 @@
  * Every string is free of NUL and of unpaired surrogates: posts are stored
  * as `jsonb`, which rejects both.
  */
+import { jsonText } from "#domain/Text";
 import { Schema } from "effect";
 
 /** Bounds of a `Document`. */
@@ -35,19 +36,11 @@ export const DocumentLimits = {
   maxImageTextLength: 500,
 } as const;
 
-// Postgres `jsonb` rejects U+0000 and unpaired surrogates in strings, so a
-// document containing them would pass validation and then fail in the
-// database with a 500. In a `u` regex the class `[\ud800-\udfff]` matches
-// only unpaired surrogates (a pair is one code point). The `u` flag is also
-// required for `Schema.isPattern` to export the pattern to JSON Schema.
-// oxlint-disable-next-line no-control-regex -- matching NUL is the point
-const JSON_TEXT_PATTERN = /^[^\u0000\ud800-\udfff]*$/u;
-const jsonText = Schema.isPattern(JSON_TEXT_PATTERN, {
-  expected: "text without NUL characters or unpaired surrogates",
-});
-
-/** A string as stored in a document: no NUL, no unpaired surrogates. */
-const DocumentString = Schema.String.check(jsonText);
+/**
+ * A string as stored in a document: no NUL, no unpaired surrogates, because
+ * `jsonb` rejects both (see `jsonText`). Shared with `LessonDocument`.
+ */
+export const DocumentString = Schema.String.check(jsonText);
 
 /** An optional attribute: absent or `null` mean "not set". */
 const optionalAttr = <S extends Schema.Top>(schema: S) =>
@@ -151,8 +144,8 @@ const SimpleMark = Schema.Struct({
   description: "A text mark without attributes.",
 });
 
-/** A link, as TipTap's Link extension emits it. */
-const LinkMark = Schema.Struct({
+/** A link, as TipTap's Link extension emits it. Shared with `LessonDocument`. */
+export const LinkMark = Schema.Struct({
   type: Schema.Literal("link"),
   attrs: Schema.Struct({
     href: SafeHref,
@@ -298,81 +291,121 @@ const content = Schema.optionalKey(
   Schema.Array(Schema.suspend((): Schema.Codec<DocumentNode> => DocumentNode)),
 );
 
-// Present `content` on a leaf fails decoding instead of being dropped like
-// other unknown keys, so a leaf never silently loses children.
-const noContent = Schema.optionalKey(Schema.Never);
+/**
+ * The `content` of a leaf: absent. Present `content` on a leaf fails
+ * decoding instead of being dropped like other unknown keys, so a leaf never
+ * silently loses children. Shared with `LessonDocument`.
+ */
+export const noContent = Schema.optionalKey(Schema.Never);
 
-/** Defines a container node: `type`, optional `content`, and `fields`. */
-const container = <
-  const Type extends string,
-  Fields extends Schema.Struct.Fields,
->(
-  type: Type,
-  identifier: string,
-  fields: Fields,
-) =>
-  Schema.Struct({ type: Schema.Literal(type), ...fields, content }).annotate({
-    identifier,
-  });
+/**
+ * The node types of `Document` and of `LessonDocument`, which differ only in
+ * what the argument sets: the schema of `content` (the children, which in a
+ * lesson are never course blocks), the `marks` of text, the identifier
+ * prefix (so that both can be in one OpenAPI document), and the fields of
+ * paragraphs and headings (`textAlign`).
+ */
+export const textNodes = <
+  Content extends Schema.Top,
+  TextMarks extends Schema.Top,
+  ParagraphFields extends Schema.Struct.Fields,
+  HeadingFields extends Schema.Struct.Fields,
+>(profile: {
+  readonly identifierPrefix: string;
+  readonly content: Content;
+  readonly marks: TextMarks;
+  readonly paragraph: ParagraphFields;
+  readonly heading: HeadingFields;
+}) => {
+  /** Defines a container node: `type`, optional `content`, and `fields`. */
+  const container = <
+    const Type extends string,
+    Fields extends Schema.Struct.Fields,
+  >(
+    type: Type,
+    identifier: string,
+    fields: Fields,
+  ) =>
+    Schema.Struct({
+      type: Schema.Literal(type),
+      ...fields,
+      content: profile.content,
+    }).annotate({ identifier: profile.identifierPrefix + identifier });
 
-/** Defines a leaf node: `type`, no `content`, and `fields`. */
-const leaf = <const Type extends string, Fields extends Schema.Struct.Fields>(
-  type: Type,
-  identifier: string,
-  fields: Fields,
-) =>
-  Schema.Struct({
-    type: Schema.Literal(type),
-    ...fields,
-    content: noContent,
-  }).annotate({ identifier });
+  /** Defines a leaf node: `type`, no `content`, and `fields`. */
+  const leaf = <const Type extends string, Fields extends Schema.Struct.Fields>(
+    type: Type,
+    identifier: string,
+    fields: Fields,
+  ) =>
+    Schema.Struct({
+      type: Schema.Literal(type),
+      ...fields,
+      content: noContent,
+    }).annotate({ identifier: profile.identifierPrefix + identifier });
+
+  return [
+    container("paragraph", "ParagraphNode", profile.paragraph),
+    container("heading", "HeadingNode", profile.heading),
+    container("blockquote", "BlockquoteNode", {}),
+    container("bulletList", "BulletListNode", {}),
+    container("orderedList", "OrderedListNode", {
+      attrs: Schema.optionalKey(OrderedListAttrs),
+    }),
+    container("listItem", "ListItemNode", {}),
+    container("taskList", "TaskListNode", {}),
+    container("taskItem", "TaskItemNode", { attrs: TaskItemAttrs }),
+    container("codeBlock", "CodeBlockNode", {
+      attrs: Schema.optionalKey(CodeBlockAttrs),
+    }),
+    leaf("horizontalRule", "HorizontalRuleNode", {}),
+    leaf("hardBreak", "HardBreakNode", { marks: profile.marks }),
+    leaf("image", "ImageNode", { attrs: ImageAttrs }),
+    leaf("text", "TextNode", {
+      text: DocumentString.check(
+        Schema.isNonEmpty(),
+        Schema.isMaxLength(DocumentLimits.maxTextLength),
+      ),
+      marks: profile.marks,
+    }),
+  ] as const;
+};
 
 /**
  * A node below the `doc`: one of the whitelisted TipTap node types with its
  * attributes. `text`, `hardBreak`, `horizontalRule` and `image` are leaves
  * without `content`.
  */
-export const DocumentNode: Schema.Codec<DocumentNode> = Schema.Union([
-  container("paragraph", "ParagraphNode", {
-    attrs: Schema.optionalKey(ParagraphAttrs),
-  }),
-  container("heading", "HeadingNode", { attrs: HeadingAttrs }),
-  container("blockquote", "BlockquoteNode", {}),
-  container("bulletList", "BulletListNode", {}),
-  container("orderedList", "OrderedListNode", {
-    attrs: Schema.optionalKey(OrderedListAttrs),
-  }),
-  container("listItem", "ListItemNode", {}),
-  container("taskList", "TaskListNode", {}),
-  container("taskItem", "TaskItemNode", { attrs: TaskItemAttrs }),
-  container("codeBlock", "CodeBlockNode", {
-    attrs: Schema.optionalKey(CodeBlockAttrs),
-  }),
-  leaf("horizontalRule", "HorizontalRuleNode", {}),
-  leaf("hardBreak", "HardBreakNode", { marks: Marks }),
-  leaf("image", "ImageNode", { attrs: ImageAttrs }),
-  leaf("text", "TextNode", {
-    text: DocumentString.check(
-      Schema.isNonEmpty(),
-      Schema.isMaxLength(DocumentLimits.maxTextLength),
-    ),
+export const DocumentNode: Schema.Codec<DocumentNode> = Schema.Union(
+  textNodes({
+    identifierPrefix: "",
+    content,
     marks: Marks,
+    paragraph: { attrs: Schema.optionalKey(ParagraphAttrs) },
+    heading: { attrs: HeadingAttrs },
   }),
-]).annotate({
+).annotate({
   identifier: "DocumentNode",
   description:
     "A node of a TipTap document below the `doc`. Leaves (`text`, " +
     "`hardBreak`, `horizontalRule`, `image`) have no `content`.",
 });
 
+/** A tree of nodes, as far as `measure` and the limits are concerned. */
+export interface NodeTree {
+  readonly content?: ReadonlyArray<NodeTree> | undefined;
+}
+
 /** Depth (deepest level below the `doc`) and number of nodes of a tree. */
-const measure = (
-  root: Children,
+export const measure = (
+  root: ReadonlyArray<NodeTree>,
 ): { readonly depth: number; readonly nodes: number } => {
   let depth = 0;
   let nodes = 0;
   // Iterative, so a deep tree cannot overflow the stack here.
-  const pending: Array<readonly [Children, number]> = [[root, 1]];
+  const pending: Array<readonly [ReadonlyArray<NodeTree>, number]> = [
+    [root, 1],
+  ];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     const [children, level] = next;
     if (children.length === 0) continue;
@@ -386,6 +419,33 @@ const measure = (
 };
 
 /**
+ * Checks the depth and the number of nodes of a `doc`, whatever its nodes
+ * are. Shared with `LessonDocument`, which counts the nodes inside its
+ * blocks as well.
+ */
+export const withinLimits = (limits: {
+  readonly maxDepth: number;
+  readonly maxNodes: number;
+}) =>
+  Schema.makeFilter<{ readonly content: ReadonlyArray<NodeTree> }>(
+    ({ content }) => {
+      const { depth, nodes } = measure(content);
+      if (depth > limits.maxDepth) {
+        return `nested at most ${limits.maxDepth} levels deep`;
+      }
+      if (nodes > limits.maxNodes) {
+        return `at most ${limits.maxNodes} nodes`;
+      }
+      return true;
+    },
+    {
+      expected:
+        `a document at most ${limits.maxDepth} levels deep with ` +
+        `at most ${limits.maxNodes} nodes`,
+    },
+  );
+
+/**
  * A rich-text document (TipTap JSON): a `doc` whose `content` holds the
  * blocks. At most 24 levels of nodes below the `doc` and 20000 nodes in
  * total (`DocumentLimits`).
@@ -394,25 +454,7 @@ export const Document = Schema.Struct({
   type: Schema.Literal("doc"),
   content: Schema.Array(DocumentNode),
 })
-  .check(
-    Schema.makeFilter(
-      ({ content }) => {
-        const { depth, nodes } = measure(content);
-        if (depth > DocumentLimits.maxDepth) {
-          return `nested at most ${DocumentLimits.maxDepth} levels deep`;
-        }
-        if (nodes > DocumentLimits.maxNodes) {
-          return `at most ${DocumentLimits.maxNodes} nodes`;
-        }
-        return true;
-      },
-      {
-        expected:
-          `a document at most ${DocumentLimits.maxDepth} levels deep with ` +
-          `at most ${DocumentLimits.maxNodes} nodes`,
-      },
-    ),
-  )
+  .check(withinLimits(DocumentLimits))
   .annotate({
     identifier: "Document",
     description:

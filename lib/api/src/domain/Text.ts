@@ -15,6 +15,31 @@ export const noNul = Schema.isPattern(NO_NUL_PATTERN, {
   expected: "text without NUL characters",
 });
 
+// Postgres `jsonb` rejects U+0000 and unpaired surrogates in strings, so a
+// document containing them would pass validation and then fail in the
+// database with a 500. In a `u` regex the class `[\ud800-\udfff]` matches
+// only unpaired surrogates (a pair is one code point). The `u` flag is also
+// required for `Schema.isPattern` to export the pattern to JSON Schema.
+// oxlint-disable-next-line no-control-regex -- matching NUL is the point
+const JSON_TEXT_PATTERN = /^[^\u0000\ud800-\udfff]*$/u;
+
+/**
+ * Rejects text that Postgres `jsonb` cannot store: NUL (U+0000) and
+ * unpaired surrogates. For strings inside documents and other JSON columns;
+ * `noNul` is the one for `text` columns.
+ */
+export const jsonText = Schema.isPattern(JSON_TEXT_PATTERN, {
+  expected: "text without NUL characters or unpaired surrogates",
+});
+
+/**
+ * A string of at most `maxLength` characters (UTF-16 code units) for a JSON
+ * column: no NUL, no unpaired surrogates. May be empty, so it suits fields
+ * of drafts; add `Schema.isNonEmpty()` where a value is required.
+ */
+export const jsonString = (maxLength: number) =>
+  Schema.String.check(jsonText, Schema.isMaxLength(maxLength));
+
 // Lowercase ASCII letters and digits in groups separated by single hyphens:
 // no leading, trailing or doubled "-".
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;

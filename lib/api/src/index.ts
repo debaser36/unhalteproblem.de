@@ -153,6 +153,28 @@ export {
   ReceivedContactMessage,
 } from "#domain/ContactMessage";
 export {
+  BlockId,
+  CourseDescription,
+  CourseId,
+  CourseLimits,
+  CourseOutline,
+  CoursePart,
+  CoursePartId,
+  CoursePartTitle,
+  CourseSlug,
+  CourseSlugMaxLength,
+  CourseSlugPart,
+  CourseTitle,
+  CourseVersionNumber,
+  DraftVersion,
+  Language,
+  LessonId,
+  LessonSlug,
+  localized,
+  ProgrammingLanguage,
+  VideoId,
+} from "#domain/Course";
+export {
   AppliedMigration,
   DatabaseConnections,
   DatabaseOverview,
@@ -181,6 +203,33 @@ export {
   type TaskListNode,
   type TextNode,
 } from "#domain/Document";
+export {
+  CIdentifier,
+  CType,
+  Diagram,
+  DiagramLimits,
+  DiagramView,
+  EditablePart,
+  Exercise,
+  ExerciseCheck,
+  ExerciseFile,
+  ExerciseFileName,
+  ExerciseLimits,
+  FilePart,
+  FunctionCase,
+  FunctionCheck,
+  Gaps,
+  GapsLimits,
+  GapsSegment,
+  LockedPart,
+  MemoryChange,
+  MemoryCheck,
+  MemoryExpectation,
+  MemoryValue,
+  OutputCheck,
+  TestsCheck,
+  VariablePath,
+} from "#domain/Exercise";
 export {
   currencyOfCountry,
   Diet,
@@ -221,6 +270,33 @@ export { HealthStatus, ReadyStatus } from "#domain/Health";
 export { HttpUrl, HttpUrlMaxLength } from "#domain/HttpUrl";
 export { IsoDate } from "#domain/IsoDate";
 export { IsoDateTimeUtc } from "#domain/IsoDateTimeUtc";
+export {
+  emptyLessonContent,
+  LessonContent,
+  LessonLimits,
+  LessonShared,
+  LessonText,
+  LessonTitle,
+} from "#domain/Lesson";
+export {
+  AnswerBlock,
+  DiagramBlock,
+  emptyLessonDocument,
+  ExerciseBlock,
+  GapsBlock,
+  LessonBlock,
+  LessonDocument,
+  LessonDocumentLimits,
+  LessonMark,
+  LessonNode,
+  LessonRootNode,
+  NumberAnswer,
+  QuizBlock,
+  QuizChoice,
+  TextAnswer,
+  TypedAnswer,
+  VideoBlock,
+} from "#domain/LessonDocument";
 export {
   MediaContentType,
   MediaId,
