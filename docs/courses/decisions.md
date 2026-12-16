@@ -69,6 +69,31 @@ never change, so a replaced decision keeps its number and names its successor.
 - A lesson has one text per language. Exercises and diagrams are stored once per lesson, and
   every text refers to them.
 
+### D60: A lesson holds its title and slug
+
+- The outline has the course's title, description, languages and programming language, and
+  its parts with their titles and the IDs of their lessons in order.
+- A lesson has a permanent ID, its slug, and a title in each of its texts.
+- **Why:** renaming a lesson and editing it is one save, which cannot conflict with someone
+  reordering the course.
+- **Cost:** the navigation needs the lessons' titles besides the outline.
+
+### D61: The first format has all seven blocks
+
+- Version 1 of the stored format defines text, video, diagram, quiz, answer, gaps and
+  exercise with all four kinds of checks, also those that are built in later steps.
+- **Cost:** what steps 5 to 7 find out may need a migration of the format (D53).
+
+### D63: The code of gaps is stored once
+
+- The code of a `gaps` block, its accepted answers and whether it is optional are stored once
+  per lesson, like exercises (D55). Its task is part of each text.
+- **Why:** code is the same in every language.
+
+### D64: Every course has English
+
+- A course's languages always include English (D16), whose URLs have no prefix.
+
 ## Exercises
 
 ### D10: Exercises have four kinds of checks
@@ -149,6 +174,19 @@ never change, so a replaced decision keeps its number and names its successor.
 ### D57: Typed answers ignore extra spaces, not case
 
 - Upper and lower case matter, as in C. The author can turn that off.
+
+### D62: Numbers are compared by value, gaps as C reads them
+
+- A typed answer is either text (D57) or a number. Numbers are compared by value, so `42`
+  and `0x2A` are the same.
+- Gaps in code are compared piece by piece as C reads them, so `p+1` and `p + 1` are the
+  same. Upper and lower case always matter.
+
+### D65: The solution is stored per editable part
+
+- Each editable part of a file has its starter code and its solution. Locked parts have only
+  their code, and a read-only file has only locked parts.
+- **Why:** a reference solution cannot differ from the locked code (D48).
 
 ## Running code
 
@@ -337,6 +375,18 @@ never change, so a replaced decision keeps its number and names its successor.
 - The course editor can export and import a course as JSON from the first version on.
 - **Why:** a second copy of the content besides the backups, and a way to move courses
   between the laptop and production.
+
+### D66: The names in the editor spec are accepted
+
+- Endpoints, tables and types are named as in [editor.md](editor.md).
+
+### D67: What a complete draft is
+
+- A course needs a description. A quiz's explanation may be empty.
+- A lesson of the draft that is not in the outline blocks publishing.
+- Each language needs as many hints, and the same `optional`, choice mode and answer kind.
+- A version leaves out translations into languages the course does not list yet, and the
+  shared parts of deleted blocks. The draft keeps both.
 
 ## Videos
 

@@ -1,10 +1,13 @@
 # Courses: planning docs
 
 The implementation spec for interactive courses on unhalteproblem.de, starting
-with a course on C. **Status: planning.** Nothing here is built yet.
+with a course on C. **Status: in progress.** Step 2 of
+[rollout.md](rollout.md) is under way, and its migration is next.
+**To continue the implementation, start with [status.md](status.md).**
 
 | File                                   | What it covers                                           |
 | -------------------------------------- | -------------------------------------------------------- |
+| [status.md](status.md)                 | What is done, what comes next, known gaps                |
 | [decisions.md](decisions.md)           | What is decided, why, and what follows from it           |
 | [harness.md](harness.md)               | Course structure, lesson blocks, stored format, progress |
 | [editor.md](editor.md)                 | Course editor, roles, publishing, export and import      |

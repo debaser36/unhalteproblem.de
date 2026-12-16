@@ -3,7 +3,7 @@
 The harness is everything that turns course content into an interactive lesson. It knows
 nothing about C: the C course is one course among others.
 
-## Structure of a course (Proposed)
+## Structure of a course (D60)
 
 A course has parts, a part has lessons, and a lesson is a sequence of blocks. Parts only
 group lessons in the navigation. They have no page and no URL of their own.
@@ -22,6 +22,7 @@ Course "c"                        /courses/c
   exercises (none if it has no code), and the order of its parts and lessons.
 - The order is stored with the course, not in the lessons, so reordering lessons or moving
   them to another part does not change URLs.
+- A lesson's title and slug are stored with the lesson (D60).
 - **IDs are permanent.** Saved progress refers to the IDs of courses, lessons and blocks. See
   "Stable IDs" in [editor.md](editor.md).
 
@@ -59,20 +60,24 @@ Each block type is defined once (**Proposed**) and has:
 
 Blocks are only allowed at the top level of a lesson, never inside a list or a quote.
 
-## How a lesson is stored (D55)
+## How a lesson is stored (D55, D60, D61)
 
 ```text
 lesson
+  id        never changes
+  slug      fixed once the lesson is published
   format    version of this format
-  texts     en: the lesson as a document, with its blocks in order
+  texts     en: the title, and the lesson as a document with its blocks in order
             de: the same for German, later
-  shared    exercises and diagrams by ID: files, solution, checks, settings
+  shared    exercises, diagrams and gaps by ID: files, solution, checks, code, settings
 ```
 
 - **Texts** are typed JSON (`LessonDocument`, see [editor.md](editor.md)). They contain
   everything that is translated: prose, quizzes, typed answers, and the task, title and hints
   of exercises.
 - **Shared** parts exist once, however many languages there are. A text refers to them by ID.
+- The code and accepted answers of `gaps` are shared as well (D63), since code is the same in
+  every language. Their task stays in the texts.
 - The backend serves published versions to everyone, and drafts only to those who may see
   them (D24). Lesson content is never part of the website's bundle.
 

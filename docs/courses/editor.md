@@ -1,7 +1,7 @@
 # Course editor
 
 Course editors write courses on the website with visual blocks (D33). The database is the
-source of truth (D31). Endpoint, table and type names are **proposed**.
+source of truth (D31). Endpoints, tables and types have the names used here (D66).
 
 ## Roles and authorization (D42)
 
@@ -107,6 +107,9 @@ Publishing takes a copy of the draft and checks that copy:
    recorded now.
 
 If one check fails, nothing is published, and the result links to each problem.
+
+What checks 1 and 2 count as complete, and what a version leaves out of the draft, is D67
+(`services/backend/src/domains/courses/Publishing.ts`).
 
 - This takes minutes for a large course, so it is a background job whose progress the page
   polls, not one long request. A job that was running when the backend restarted is marked as

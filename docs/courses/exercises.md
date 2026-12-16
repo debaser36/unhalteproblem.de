@@ -35,7 +35,8 @@ The task text is part of the lesson's text, so it is translated with it. Optiona
 
 The author can lock parts of a file. Learners see them but cannot change them.
 
-- A file is stored as a list of parts, each locked or editable. The website sends only the
+- A file is stored as a list of parts, each locked or editable. An editable part has its
+  starter code and its solution (D65). The website sends only the
   editable parts, and the backend puts them together with the locked ones. Changing locked
   code in the browser therefore has no effect.
 - Saved code belongs to the parts it was written for. If a later version of the course
@@ -211,12 +212,12 @@ through it. It can show variables as boxes with values and arrows, or as numbere
   the browser cannot change them.
 - Recordings have a limit on steps. A loop with 1000 rounds is not a diagram.
 
-## Typed answers and gaps (D57)
+## Typed answers and gaps (D57, D62)
 
 - **Typed text:** spaces at the start and end are ignored, and several spaces count as one.
   Upper and lower case matter, because they do in C. The author can turn that off.
-- **Typed numbers** (**Proposed**) are compared by value, so `42` and `0x2A` are the same.
-- **Gaps in code** (**Proposed**) are compared piece by piece as C reads them, so `p+1` and `p + 1` are the
+- **Typed numbers** are compared by value, so `42` and `0x2A` are the same.
+- **Gaps in code** are compared piece by piece as C reads them, so `p+1` and `p + 1` are the
   same. Upper and lower case always matter.
 - Each can have several accepted answers.
 

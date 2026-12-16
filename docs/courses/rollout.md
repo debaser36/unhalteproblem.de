@@ -3,7 +3,7 @@
 Learners get one release with everything in D18. Internally it is built in steps, riskiest
 first. Each step is a branch of its own that can be merged to `main`. **Proposed** order:
 
-1. **Sandbox prototype** in the dev shell. The result is `stack sandbox`, which the later
+1. **Sandbox prototype** in the dev shell (done). The result is `stack sandbox`, which the later
    steps build on (D44). It answers:
    - Does gVisor (or nsjail) run gcc, gdb and AddressSanitizer? If gdb does not work, D13 and
      D14 have to be decided again. **Answered:** gVisor runs all three, without root.
@@ -19,7 +19,8 @@ first. Each step is a branch of its own that can be merged to `main`. **Proposed
      makes uninitialized memory the same. **Answered:** gdb stops at the end of any function,
      found in the machine code (see [exercises.md](exercises.md)).
 2. **Courses domain:** the `courseEditor:<course>` role, contract, migrations, drafts,
-   versions, the lesson format, and creating and deleting a course.
+   versions, the lesson format, and creating and deleting a course. **Started:** the models
+   are done, the migration is next ([status.md](status.md)).
 3. **Lesson page:** text, quiz, answer and gaps blocks, split screen. Videos: the block, the
    upload script and the nginx setup.
 4. **Course editor:** outline, lessons and the blocks of step 3, preview, JSON export and
