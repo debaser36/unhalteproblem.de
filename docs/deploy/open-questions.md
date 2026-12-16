@@ -1,6 +1,7 @@
 # Open questions
 
-Nothing blocks the start (steps 1 and 2). Answers move to [decisions.md](decisions.md).
+Nothing blocks the start (the backup unit, steps 1 and 2). Answers move to
+[decisions.md](decisions.md).
 
 ## Before step 3 (releases)
 

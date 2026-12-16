@@ -16,7 +16,18 @@ every branch that moves a step of [rollout.md](rollout.md).
 - The ARM packages evaluate, but were not built.
 - The mechanisms in [deployer.md](deployer.md) are designed, not prototyped.
 
-## Next: step 1, working CI
+## Next: two independent tasks
+
+### First: the backup unit
+
+On a branch of its own, `fix/backup-unit`. It comes first and does not wait for any step.
+
+- A security review and what follows from it, of the backup unit in `nix/backend-module.nix`,
+  `nix/verify-backup.sh` and the commands in `services/backend/docs/database.md`.
+- Ask the owner for the context before starting.
+- Both reviews from `CLAUDE.md`, then a rebuild of the server.
+
+### Step 1: working CI
 
 On a branch of its own, `fix/e2e-timeout`.
 
@@ -43,9 +54,9 @@ here:
 
 | What                                                                                                  | Fix by     |
 | ----------------------------------------------------------------------------------------------------- | ---------- |
+| The backup unit needs a review                                                                        | First      |
 | The end-to-end job hangs in CI                                                                        | Step 1     |
 | CI never builds for aarch64, which the server is                                                      | Step 2     |
 | `main` has no protection and no ruleset                                                               | Step 2     |
 | The root script `pnpm run deploy` runs `turbo deploy`, a task that does not exist                     | Own branch |
 | A restart interrupts food imports and meal plans. How they recover after a deploy has not been tested | Step 4     |
-| `CLAUDE.md` calls `docs/*` empty, but it holds the plans                                              | Own branch |

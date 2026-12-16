@@ -66,11 +66,34 @@ The callback of such an attempt does everything a normal login's does, and also:
 3. The user is not restricted, as for every login.
 4. Only then it runs the deploy command, with the proof from `#auth/Authorization`.
 
+These checks come before anything a login writes (user sync, audit entry, session). A refused
+attempt leaves the browser's existing session as it was.
+
 **The check of `auth_time` is essential.** `prompt=login` travels through the browser, so a
 script can remove it and Keycloak would answer silently from its SSO session. Without the
 check, D11 protects nothing.
 
 `auth_time` says when the user logged in, **not how**. It is no evidence of a second factor.
+
+## When it does not work
+
+The browser is navigating, so every outcome is a redirect, never a JSON error. The names are
+**Proposed**: a schema `DeployErrorReason` in `lib/api`, in the parameter `deploy_error`.
+
+| Where    | What                                       | Redirect to                          |
+| -------- | ------------------------------------------ | ------------------------------------ |
+| confirm  | Not the newest, blocked, or a deploy runs  | `/deploy?deploy_error=notDeployable` |
+| confirm  | Login rate limit                           | `/deploy?deploy_error=rateLimited`   |
+| callback | Cancelled at Keycloak                      | `/deploy?deploy_error=cancelled`     |
+| callback | Another `sub`                              | `/deploy?deploy_error=wrongUser`     |
+| callback | `auth_time` missing or too old             | `/deploy?deploy_error=staleLogin`    |
+| callback | State, `iss`, token or anything unexpected | `/deploy?deploy_error=failed`        |
+| callback | Logged in, but the request was not written | `/deploy?deploy_error=requestFailed` |
+| callback | Restricted                                 | `/?login_error=restricted`, as today |
+| callback | Attempt unknown or expired                 | `/?login_error=expired`, as today    |
+
+An expired attempt is not returned, so the callback cannot know that it was for a deploy. A
+403 (no role, foreign `Origin`) stays a 403: the page never sends such a request.
 
 ## What this does not protect against
 

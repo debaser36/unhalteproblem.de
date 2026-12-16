@@ -17,7 +17,8 @@ separate from the numbers in `docs/courses/`.
 ### D2: The deployer owns the running version
 
 - nginx and the container follow the current release. A rebuild changes the system and never
-  the app's version, except on the first install.
+  the app's version, except on the first install. This holds once the deployer is enabled on
+  the server.
 - **Why:** with two ways to deploy, a rebuild with an older flake input would put older code
   on a newer schema.
 - **Cost:** updating the flake input and rebuilding no longer deploys the app. Without the
@@ -115,6 +116,8 @@ separate from the numbers in `docs/courses/`.
   a backup.
 - **Why:** Effect's migrator skips IDs up to the newest applied one, so older code starts
   without complaint on a newer schema.
+- **Follows:** only a release that knows every migration in the database is ever started by
+  the deployer, and backend and website are recorded separately ([deployer.md](deployer.md)).
 
 ### D14: The daily backup is enough
 

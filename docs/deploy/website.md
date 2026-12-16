@@ -21,6 +21,8 @@ a deploy runs. This is for the user's sake. The host checks again and is the aut
 
 A domain `deployments` on the kernel in `src/cqrs/`:
 
+- The folders come from `DEPLOY_REQUEST_DIR` and `DEPLOY_STATUS_DIR`
+  ([deployer.md](deployer.md)).
 - `DeploymentQueries` reads and decodes the status file. A missing or unreadable file is an
   "unavailable" status, not a 500.
 - `DeploymentCommands.request` requires `Authorized("websiteDeployer")`, commits the audit
@@ -45,6 +47,9 @@ whichever merges second renumbers.
 | ----------------- | ----------------------------------------------------------------------------- |
 | Up to date        | The running commit and since when                                             |
 | Deployable        | Running and newest commit, a link to the diff on GitHub, the button           |
+| Schema newer      | That the database is newer than this commit. No button                        |
+| Versions differ   | Both commits, if backend and website are not the same                         |
+| Login failed      | The text for `deploy_error` ([access.md](access.md)), above the state         |
 | CI pending/failed | The reason and a link to the run. No button                                   |
 | Rebuild required  | That the module changed, and to update the flake input and rebuild. No button |
 | Running           | The phase                                                                     |
@@ -58,4 +63,5 @@ whichever merges second renumbers.
 - **Polling tolerates the restart:** network errors, 502 and 503 show "restarting" and keep
   polling. They are never shown as a failed deploy.
 - **After success it offers a reload,** because the tab runs the old website (D18).
-- **The commit's title is untrusted text** and is rendered as text only.
+- **The commit's title is untrusted text** and is rendered as text only. The host takes it
+  from the CI run's head commit, as `git ls-remote` has none.
