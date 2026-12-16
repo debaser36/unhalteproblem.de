@@ -8,7 +8,10 @@ libraries — is written in [Effect](https://effect.website).
 
 - `services/*` — deployable services (`services/web` is the frontend).
 - `lib/*` — shared libraries and configs (`lib/tsconfig` holds the base tsconfig).
-- `apps/*`, `packages/*`, `docs/*` — reserved workspace globs, currently empty.
+- `apps/*`, `packages/*` — reserved workspace globs, currently empty.
+- `docs/*` — specs of planned features: `docs/courses` (interactive courses) and
+  `docs/deploy` (deploying from the website). Before working on one, read its
+  `status.md`, then only the files the step needs.
 - `repos/*` — vendored upstream repositories (git subtrees). See below.
 - `agent-patterns/` — project-local Effect pattern notes written by agents with `/effect-patterns`. Read the relevant file before writing Effect code on that topic.
 
