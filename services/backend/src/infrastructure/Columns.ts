@@ -4,16 +4,20 @@ import { Model } from "effect/schema";
 import { SqlError } from "effect/sql";
 
 /**
- * A `jsonb` column holding a rich `Document` (posts, projects). jsonb comes
- * back parsed; it's written as JSON text, which Postgres converts to jsonb
- * (as in `Session.claims`).
+ * A `jsonb` column holding a `schema`. jsonb comes back parsed; it's
+ * written as JSON text, which Postgres converts to jsonb (as in
+ * `Session.claims`).
  */
-export const DocumentColumn = Model.Field({
-  select: Document,
-  insert: Schema.fromJsonString(Document),
-  update: Schema.fromJsonString(Document),
-  json: Document,
-});
+export const jsonColumn = <S extends Schema.Top>(schema: S) =>
+  Model.Field({
+    select: schema,
+    insert: Schema.fromJsonString(schema),
+    update: Schema.fromJsonString(schema),
+    json: schema,
+  });
+
+/** A `jsonb` column holding a rich `Document` (posts, projects). */
+export const DocumentColumn = jsonColumn(Document);
 
 /**
  * Whether `error` is a violation of the unique constraint `constraint`,
