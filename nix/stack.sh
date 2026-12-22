@@ -88,11 +88,13 @@ is_running() {
   [ -f "$state/$1.pid" ] && kill -0 "$(cat "$state/$1.pid")" 2>/dev/null
 }
 
-# node --watch and vite keep running after a crash, so the log tells.
+# node --watch and vite keep running after a crash, so the log tells. Each
+# attempt has its own time limit: a request that is accepted but never answered
+# would otherwise block the loop forever.
 wait_for() {
-  local name=$1 url=$2
-  for _ in $(seq 1 120); do
-    if curl -sf -o /dev/null "$url"; then
+  local name=$1 url=$2 deadline=$((SECONDS + 120))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    if curl -sf -m 5 -o /dev/null "$url"; then
       return 0
     fi
     if grep -q "Failed running" "$state/$name.log" 2>/dev/null; then
@@ -211,7 +213,7 @@ report() {
   local name=$1 url=$2 text
   if ! is_running "$name"; then
     text=stopped
-  elif curl -sf -o /dev/null "$url"; then
+  elif curl -sf -m 5 -o /dev/null "$url"; then
     text="running, answers"
   else
     text="running, not answering yet"
