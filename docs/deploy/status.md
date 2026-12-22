@@ -5,7 +5,8 @@ every branch that moves a step of [rollout.md](rollout.md).
 
 ## Done
 
-- **The plan:** these docs. Nothing is implemented.
+- **The plan:** these docs.
+- **Step 1, working CI:** see below. No other step is implemented.
 
 **Not verified when this was written:**
 
@@ -40,11 +41,11 @@ On a branch of its own, `fix/e2e-timeout`.
 - **Cause:** the backend opened its port before it could answer requests, which includes the
   time the migrations take. A request in that window was accepted and never answered, and the
   `curl` in `stack up` had no time limit, so it waited forever.
-- **Fixed on the branch:** the backend answers 503 until it is ready
+- **Fix:** the backend answers 503 until it is ready
   (`services/backend/src/http/StartupServer.ts`), and `stack up` limits each attempt.
 - The end-to-end step now has its own limit of 10 minutes. GitHub reports the job's timeout as
   `cancelled` and then skips the logs; a step's timeout is a `failure`.
-- **Still open:** a green end-to-end job on GitHub. The hang was reproduced and fixed locally.
+- **Confirmed:** the end-to-end job passed on GitHub on 2026-12-22, in under 2 minutes.
 
 ## Second factor
 
@@ -60,7 +61,6 @@ here:
 | What                                                                                                  | Fix by     |
 | ----------------------------------------------------------------------------------------------------- | ---------- |
 | The backup unit needs a review                                                                        | First      |
-| The end-to-end job hangs in CI                                                                        | Step 1     |
 | CI never builds for aarch64, which the server is                                                      | Step 2     |
 | `main` has no protection and no ruleset                                                               | Step 2     |
 | The root script `pnpm run deploy` runs `turbo deploy`, a task that does not exist                     | Own branch |
