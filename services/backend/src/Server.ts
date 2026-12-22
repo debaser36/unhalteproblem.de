@@ -9,7 +9,6 @@ import {
 import { ByteSize, Effect, Layer, Logger, References } from "effect";
 import { HttpIncomingMessage, HttpRouter } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
-import { createServer } from "node:http";
 import * as Authorization from "#auth/Authorization";
 import { LogFormat, LogLevelConfig, ServerConfig } from "#Config";
 import { DomainsLive } from "#domains/Domains";
@@ -33,6 +32,7 @@ import { ProjectsHandlers } from "#http/Projects";
 import { RequestLogging } from "#http/RequestLogging";
 import { SameOriginLive } from "#http/SameOrigin";
 import { SeoHandlers } from "#http/Seo";
+import { createStartupServer } from "#http/StartupServer";
 import { SystemHandlers } from "#http/System";
 import { LoginAttempts } from "#auth/LoginAttempts";
 import { LogoutTokens } from "#auth/LogoutTokens";
@@ -110,7 +110,7 @@ const ApiRoutes = HttpApiBuilder.layer(Api).pipe(Layer.provide(Handlers));
 const HttpServerLive = Layer.unwrap(
   Effect.gen(function* () {
     const { port, host } = yield* ServerConfig;
-    return NodeHttpServer.layer(createServer, { port, host });
+    return NodeHttpServer.layer(createStartupServer, { port, host });
   }),
 );
 

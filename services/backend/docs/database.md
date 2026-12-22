@@ -13,14 +13,14 @@ in-memory PGlite database (`#testing/Database`).
 
 ## Long-running migrations
 
-Pending migrations run at startup, all in one transaction, before the
-service listens. That is simple and safe for the small tables here, and it
-has consequences once a migration takes a while:
+Pending migrations run at startup, all in one transaction. Until they are
+done, the service answers every request with 503. That is simple and safe for
+the small tables here, and it has consequences once a migration takes a while:
 
 - **The deploy waits.** Until the migrations commit, the new container
-  serves nothing, and the healthcheck (`/ready`) has its start period of 20
-  seconds. A migration that needs minutes makes the unit look unhealthy and
-  can be restarted in the middle, which rolls the whole transaction back and
+  serves nothing but 503, and the healthcheck (`/ready`) has its start period
+  of 20 seconds. A migration that needs minutes makes the unit look unhealthy
+  and can be restarted in the middle, which rolls the whole transaction back and
   starts over. Run slow ones by hand first (see "Long-running migrations" above).
 - **`POSTGRES_STATEMENT_TIMEOUT` (30 seconds) applies to migrations too.**
   A statement that runs longer is cancelled and the service doesn't start.
