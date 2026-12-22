@@ -1,6 +1,6 @@
 # Status
 
-Where the implementation stands and what comes next. Last updated 2026-12-16. Update it with
+Where the implementation stands and what comes next. Last updated 2026-12-22. Update it with
 every branch that moves a step of [rollout.md](rollout.md).
 
 ## Done
@@ -37,9 +37,14 @@ On a branch of its own, `fix/e2e-timeout`.
 | `0ab0647a3` | 2026-11-16 | cancelled after 20 minutes |
 | `1f5fd5f16` | 2026-12-16 | cancelled after 20 minutes |
 
-- The cause lies in `e45d4e933..0ab0647a3`, or outside the repository (runner image, Nix).
-- The other two jobs passed on both failing commits.
-- GitHub reports the timeout as `cancelled`, not as `failure`.
+- **Cause:** the backend opened its port before it could answer requests, which includes the
+  time the migrations take. A request in that window was accepted and never answered, and the
+  `curl` in `stack up` had no time limit, so it waited forever.
+- **Fixed on the branch:** the backend answers 503 until it is ready
+  (`services/backend/src/http/StartupServer.ts`), and `stack up` limits each attempt.
+- The end-to-end step now has its own limit of 10 minutes. GitHub reports the job's timeout as
+  `cancelled` and then skips the logs; a step's timeout is a `failure`.
+- **Still open:** a green end-to-end job on GitHub. The hang was reproduced and fixed locally.
 
 ## Second factor
 
