@@ -55,6 +55,9 @@ jobs:
       # Starts the local stack (Postgres, backend, Vite) through `stack up`
       # in its global setup; Chromium comes from the dev shell.
       - name: End-to-end tests
+        # Takes about a minute. Below the job's limit, so that a hang counts as
+        # a failure and the steps below still upload the logs and traces.
+        timeout-minutes: 10
         run: nix develop -c pnpm test:e2e --output-logs=errors-only
       - name: Stack logs
         if: failure()
